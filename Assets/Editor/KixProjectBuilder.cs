@@ -79,31 +79,75 @@ public static class KixProjectBuilder
             new Vector2(1f, 0.5f), new Vector2(0.35f, 1f),
             new Vector2(1f, 0.5f), new Vector2(-24f, 0f), Vector2.zero);
 
-        // Simple fictional energy rifle built from UI shapes.
-        Image weaponBody = CreateImage("Energy Rifle Body", canvasObject.transform,
-            whiteSprite, new Color(0.10f, 0.16f, 0.21f, 0.96f));
+        // Detailed fictional energy rifle assembled from lightweight UI geometry.
+        GameObject weaponRootObject = new GameObject(
+            "Energy Rifle Root", typeof(RectTransform));
+        weaponRootObject.transform.SetParent(canvasObject.transform, false);
+        RectTransform weaponRoot = weaponRootObject.GetComponent<RectTransform>();
+        Anchor(weaponRoot, new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(1f, 0f), new Vector2(-12f, 150f), new Vector2(430f, 390f));
+
+        Image weaponStock = CreateImage("Rifle Rear Stock", weaponRoot, whiteSprite,
+            new Color(0.055f, 0.085f, 0.11f, 1f));
+        Anchor(weaponStock.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(1f, 0f), new Vector2(-35f, 95f), new Vector2(115f, 105f));
+
+        Image weaponBody = CreateImage("Rifle Armored Receiver", weaponRoot, whiteSprite,
+            new Color(0.10f, 0.16f, 0.21f, 0.98f));
         Anchor(weaponBody.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(1f, 0f), new Vector2(-205f, 250f), new Vector2(330f, 115f));
+            new Vector2(1f, 0f), new Vector2(-205f, 105f), new Vector2(355f, 150f));
 
-        Image weaponBarrel = CreateImage("Energy Rifle Barrel", canvasObject.transform,
-            whiteSprite, new Color(0.20f, 0.30f, 0.36f, 1f));
+        Image weaponBarrel = CreateImage("Rifle Plasma Barrel", weaponRoot, whiteSprite,
+            new Color(0.19f, 0.29f, 0.35f, 1f));
         Anchor(weaponBarrel.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(1f, 0f), new Vector2(-210f, 330f), new Vector2(300f, 38f));
+            new Vector2(1f, 0f), new Vector2(-250f, 235f), new Vector2(340f, 42f));
 
-        Image weaponGrip = CreateImage("Energy Rifle Grip", canvasObject.transform,
-            whiteSprite, new Color(0.06f, 0.09f, 0.12f, 1f));
+        Image barrelTip = CreateImage("Barrel Muzzle Ring", weaponRoot, whiteSprite,
+            new Color(0.35f, 0.55f, 0.62f, 1f));
+        Anchor(barrelTip.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(1f, 0f), new Vector2(-405f, 235f), new Vector2(30f, 58f));
+
+        Image weaponGrip = CreateImage("Rifle Tactical Grip", weaponRoot, whiteSprite,
+            new Color(0.045f, 0.065f, 0.085f, 1f));
         Anchor(weaponGrip.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(1f, 0f), new Vector2(-95f, 190f), new Vector2(75f, 130f));
+            new Vector2(1f, 0f), new Vector2(-100f, 12f), new Vector2(78f, 145f));
 
-        Image energyCore = CreateImage("Weapon Energy Core", canvasObject.transform,
-            whiteSprite, new Color(0.10f, 0.90f, 1f, 1f));
+        Image scopeBase = CreateImage("Rifle Scope Base", weaponRoot, whiteSprite,
+            new Color(0.07f, 0.11f, 0.14f, 1f));
+        Anchor(scopeBase.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(1f, 0f), new Vector2(-230f, 300f), new Vector2(125f, 42f));
+
+        Image scopeLens = CreateImage("Rifle Scope Lens", weaponRoot, whiteSprite,
+            new Color(0.12f, 0.78f, 0.92f, 0.95f));
+        Anchor(scopeLens.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(1f, 0f), new Vector2(-245f, 300f), new Vector2(52f, 24f));
+
+        Image topRail = CreateImage("Rifle Top Rail", weaponRoot, whiteSprite,
+            new Color(0.32f, 0.42f, 0.47f, 1f));
+        Anchor(topRail.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(1f, 0f), new Vector2(-220f, 270f), new Vector2(245f, 8f));
+
+        Image energyCore = CreateImage("Weapon Energy Core", weaponRoot, whiteSprite,
+            new Color(0.10f, 0.90f, 1f, 1f));
         Anchor(energyCore.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(1f, 0f), new Vector2(-215f, 250f), new Vector2(105f, 18f));
+            new Vector2(1f, 0f), new Vector2(-220f, 120f), new Vector2(145f, 24f));
 
-        Image muzzleFlash = CreateImage("Muzzle Flash", canvasObject.transform,
-            whiteSprite, new Color(0.25f, 0.95f, 1f, 0.9f));
+        Image energyCoreDark = CreateImage("Energy Core Housing", weaponRoot, whiteSprite,
+            new Color(0.025f, 0.07f, 0.09f, 1f));
+        energyCoreDark.transform.SetAsFirstSibling();
+        Anchor(energyCoreDark.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(1f, 0f), new Vector2(-220f, 120f), new Vector2(165f, 42f));
+        energyCore.transform.SetAsLastSibling();
+
+        Image sideAccent = CreateImage("Rifle Cyan Side Accent", weaponRoot, whiteSprite,
+            new Color(0.10f, 0.75f, 0.88f, 1f));
+        Anchor(sideAccent.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(1f, 0f), new Vector2(-385f, 145f), new Vector2(8f, 80f));
+
+        Image muzzleFlash = CreateImage("Muzzle Flash", weaponRoot, whiteSprite,
+            new Color(0.25f, 0.95f, 1f, 0.9f));
         Anchor(muzzleFlash.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(1f, 0f), new Vector2(-365f, 345f), new Vector2(75f, 75f));
+            new Vector2(1f, 0f), new Vector2(-420f, 235f), new Vector2(75f, 75f));
         muzzleFlash.enabled = false;
 
         Image bottomPanel = CreateImage(
@@ -128,7 +172,20 @@ public static class KixProjectBuilder
         effectsData.ApplyModifiedPropertiesWithoutUndo();
         fireButton.onClick.AddListener(effects.Fire);
 
-        CreateCrosshair(canvasObject.transform, whiteSprite);
+        RectTransform reticle = CreateCrosshair(canvasObject.transform, whiteSprite);
+
+        GameObject aimObject = new GameObject("Touch Aim Controller");
+        TouchAimController aimController = aimObject.AddComponent<TouchAimController>();
+        SerializedObject aimData = new SerializedObject(aimController);
+        aimData.FindProperty("reticle").objectReferenceValue = reticle;
+        aimData.FindProperty("weaponRoot").objectReferenceValue = weaponRoot;
+        aimData.ApplyModifiedPropertiesWithoutUndo();
+
+        CreateText("Aim Hint", canvasObject.transform, whiteSprite,
+            "DRAG TO AIM", 18, TextAnchor.MiddleLeft,
+            new Vector2(0f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 0f), new Vector2(28f, 190f), new Vector2(220f, 34f),
+            new Color(0.45f, 0.88f, 0.95f, 0.85f));
 
         GameObject eventSystem = new GameObject("EventSystem");
         eventSystem.AddComponent<EventSystem>();
@@ -260,15 +317,22 @@ public static class KixProjectBuilder
         return button;
     }
 
-    private static void CreateCrosshair(Transform parent, Sprite sprite)
+    private static RectTransform CreateCrosshair(Transform parent, Sprite sprite)
     {
+        GameObject rootObject = new GameObject("Aim Reticle", typeof(RectTransform));
+        rootObject.transform.SetParent(parent, false);
+        RectTransform root = rootObject.GetComponent<RectTransform>();
+        Anchor(root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(50f, 50f));
+
         Color color = new Color(0.35f, 0.95f, 1f, 0.95f);
-        Image horizontal = CreateImage("Crosshair Horizontal", parent, sprite, color);
+        Image horizontal = CreateImage("Crosshair Horizontal", root, sprite, color);
         Anchor(horizontal.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(34f, 3f));
-        Image vertical = CreateImage("Crosshair Vertical", parent, sprite, color);
+        Image vertical = CreateImage("Crosshair Vertical", root, sprite, color);
         Anchor(vertical.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(3f, 34f));
+        return root;
     }
 
     private static void Stretch(RectTransform rect)
