@@ -5,7 +5,8 @@ const NetworkBattleScript = preload("res://scripts/network_battle.gd")
 const WeaponViewScript = preload("res://scripts/weapon_view.gd")
 
 var camera_view: TextureRect
-var crosshair: Label
+var crosshair_h: ColorRect
+var crosshair_v: ColorRect
 var ammo_label: Label
 var health_label: Label
 var enemy_label: Label
@@ -64,14 +65,21 @@ func _build_interface() -> void:
 	enemy_label.size = Vector2(220, 30)
 	add_child(enemy_label)
 
-	crosshair = _label("＋", 38, Color("7fffff"))
-	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	crosshair.set_anchors_preset(Control.PRESET_CENTER)
-	crosshair.position = Vector2(-28, -28)
-	crosshair.size = Vector2(56, 56)
-	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(crosshair)
+	# Draw the crosshair from two rectangles: no font glyph or missing-character box.
+	crosshair_h = ColorRect.new()
+	crosshair_h.color = Color("7fffff")
+	crosshair_h.size = Vector2(30, 3)
+	crosshair_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair_h.z_index = 20
+	add_child(crosshair_h)
+
+	crosshair_v = ColorRect.new()
+	crosshair_v.color = Color("7fffff")
+	crosshair_v.size = Vector2(3, 30)
+	crosshair_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair_v.z_index = 20
+	add_child(crosshair_v)
+	_update_crosshair_position()
 
 	weapon_view = WeaponViewScript.new()
 	weapon_view.position = Vector2(size.x - 350, size.y - 275)
@@ -204,7 +212,7 @@ func _process(delta: float) -> void:
 			_update_ammo()
 	if recoil > 0.0:
 		recoil = move_toward(recoil, 0.0, delta * 5.0)
-		crosshair.position.y = -28.0 - recoil * 8.0
+		_update_crosshair_position(Vector2(0.0, -recoil * 8.0))
 		weapon_view.position.y = size.y - 275 + recoil * 12.0
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -220,8 +228,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		aim_offset += drag_delta * 0.65
 		aim_offset.x = clampf(aim_offset.x, -size.x * 0.3, size.x * 0.3)
 		aim_offset.y = clampf(aim_offset.y, -size.y * 0.25, size.y * 0.25)
-		crosshair.position = Vector2(size.x * 0.5 - 28, size.y * 0.5 - 28) + aim_offset
+		_update_crosshair_position()
 		weapon_view.position.x = size.x - 350 + aim_offset.x * 0.12
+
+func _update_crosshair_position(extra_offset: Vector2 = Vector2.ZERO) -> void:
+	if not is_instance_valid(crosshair_h) or not is_instance_valid(crosshair_v):
+		return
+	var center := size * 0.5 + aim_offset + extra_offset
+	crosshair_h.position = center - Vector2(15.0, 1.5)
+	crosshair_v.position = center - Vector2(1.5, 15.0)
 
 func _fire() -> void:
 	if reloading or fire_cooldown > 0.0:
