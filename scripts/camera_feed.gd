@@ -8,6 +8,23 @@ var startup_finished := false
 
 const CAMERA_PERMISSION := "android.permission.CAMERA"
 
+const YCBCR_PACKED_SHADER := """
+shader_type canvas_item;
+
+void fragment() {
+    vec3 ycbcr = texture(TEXTURE, UV).rgb;
+    float y = ycbcr.r;
+    float cb = ycbcr.g - 0.5;
+    float cr = ycbcr.b - 0.5;
+    vec3 rgb = vec3(
+        y + 1.402 * cr,
+        y - 0.344136 * cb - 0.714136 * cr,
+        y + 1.772 * cb
+    );
+    COLOR = vec4(clamp(rgb, vec3(0.0), vec3(1.0)), 1.0);
+}
+"""
+
 const YCBCR_SEPARATE_SHADER := """
 shader_type canvas_item;
 uniform sampler2D chroma_texture : filter_linear;
@@ -53,12 +70,12 @@ func _initialize_camera() -> void:
 
         var permission_wait := 0
         while permission_wait < 30:
-            if CAMERA_PERMISSION in OS.get_granted_permissions():
+            if OS.get_granted_permissions().has(CAMERA_PERMISSION):
                 break
             await get_tree().create_timer(0.5).timeout
             permission_wait += 1
 
-        if not CAMERA_PERMISSION in OS.get_granted_permissions():
+        if not OS.get_granted_permissions().has(CAMERA_PERMISSION):
             _set_status("CAMERA ERROR: permission not granted")
             return
 
@@ -120,7 +137,11 @@ func _try_start_camera() -> bool:
         material = camera_material
     elif active_feed.get_datatype() == CameraFeed.FEED_YCBCR:
         camera_texture.which_feed = CameraServer.FEED_YCBCR_IMAGE
-        material = null
+        var packed_shader := Shader.new()
+        packed_shader.code = YCBCR_PACKED_SHADER
+        var packed_material := ShaderMaterial.new()
+        packed_material.shader = packed_shader
+        material = packed_material
     else:
         camera_texture.which_feed = CameraServer.FEED_RGBA_IMAGE
         material = null
