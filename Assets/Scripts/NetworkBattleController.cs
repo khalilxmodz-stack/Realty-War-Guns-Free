@@ -170,6 +170,10 @@ public class NetworkBattleController : MonoBehaviour
         {
             if (packet.type == "HELLO")
             {
+                if (connected && clientEndpoint != null &&
+                    !clientEndpoint.Equals(entry.endpoint))
+                    return;
+
                 clientEndpoint = entry.endpoint;
                 connected = true;
                 lastPacketTime = Time.realtimeSinceStartup;

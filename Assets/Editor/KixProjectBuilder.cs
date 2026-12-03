@@ -384,6 +384,7 @@ public static class KixProjectBuilder
         placeholder.rectTransform.offsetMax = new Vector2(-12f, -3f);
 
         InputField input = background.gameObject.AddComponent<InputField>();
+        input.targetGraphic = background;
         input.textComponent = valueText;
         input.placeholder = placeholder;
         input.characterLimit = 15;

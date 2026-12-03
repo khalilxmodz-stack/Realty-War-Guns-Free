@@ -54,7 +54,7 @@ The aim control currently moves the on-screen reticle only; it does not yet perf
 - The host is authoritative for health. The joining player sends shot events; the host sends health snapshots.
 - LAN uses compact UDP messages on port 47777. Enter the host phone's local IPv4 address on the joining phone.
 - Both phones must use the same Wi-Fi/LAN. Camera video remains local and is never transmitted.
-- This prototype supports one host and one joining player. Shots currently count as direct hits; AR world-space collision, distance, and line-of-sight checks are not implemented.
+- This prototype supports one host and one joining player. A host rejects additional clients while occupied. Shots currently count as direct hits; AR world-space collision, distance, and line-of-sight checks are not implemented.
 - State snapshots are sent at 10 Hz, with a heartbeat and six-second timeout. The UDP receive loop runs on a background thread and passes packets to Unity's main thread.
 - Host: tap HOST. Join: enter the host phone's IPv4 address and tap JOIN. Tap LEAVE to disconnect.
 - Network smoothness depends on Wi-Fi quality, router client isolation, Android network permissions, and device performance. This has not yet been tested on physical Android devices.
