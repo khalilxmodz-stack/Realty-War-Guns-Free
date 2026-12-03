@@ -232,7 +232,7 @@ func _fire() -> void:
 	magazine -= 1
 	fire_cooldown = 0.14
 	recoil = minf(recoil + 1.0, 3.0)
-	weapon_view.queue_redraw()
+	weapon_view.play_recoil()
 	network.register_local_shot()
 	_update_ammo()
 
