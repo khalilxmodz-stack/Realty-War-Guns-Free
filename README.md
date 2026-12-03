@@ -26,3 +26,13 @@ The GitHub Actions workflow is in `.github/workflows/android-build.yml`. Add a v
 ## Important
 
 This is an early camera/HUD prototype. It does not yet include AR world tracking, player hit detection, or LAN multiplayer. The weapon and firing effect are entirely virtual.
+
+## V0.2 controls and visual updates
+
+- Drag on the left/center area of the screen to move the aim reticle.
+- The fictional energy rifle follows the aim slightly and has a subtle idle sway.
+- The rifle HUD is assembled from lightweight UI shapes (scope, barrel, receiver, grip, stock and cyan energy core).
+- The rear camera feed applies orientation correction and center-crops to fill the display without stretching the image.
+- The FIRE button remains on the right side of the HUD.
+
+The aim control currently moves the on-screen reticle only; it does not yet perform world-space AR hit detection or shared multiplayer aiming. The camera and UI still require a Unity Android build and on-device testing.
