@@ -145,6 +145,15 @@ func _build_interface() -> void:
 	leave.pressed.connect(func(): network.leave_game())
 	add_child(leave)
 
+	var copy_log := _button("COPY LOG", Vector2(18, -52), Vector2(132, 38))
+	copy_log.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	copy_log.offset_left = 18
+	copy_log.offset_top = -52
+	copy_log.offset_right = 150
+	copy_log.offset_bottom = -14
+	copy_log.pressed.connect(_copy_camera_log)
+	add_child(copy_log)
+
 func _label(text_value: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text_value
@@ -269,6 +278,17 @@ func _on_health_updated(local_value: int, enemy_value: int, online: bool) -> voi
 	if is_instance_valid(health_label):
 		health_label.text = "YOU HP %03d" % local_value
 		enemy_label.text = ("ENEMY HP %03d" % enemy_value) if online else "ENEMY --"
+
+
+func _copy_camera_log() -> void:
+	if not is_instance_valid(camera_view):
+		return
+	var log_text: String = camera_view.get_diagnostic_log()
+	DisplayServer.clipboard_set(log_text)
+	var log_path: String = camera_view.get_diagnostic_log_path()
+	if is_instance_valid(status_label):
+		status_label.text = "LOG SAVED + COPIED"
+	print("Camera diagnostic log saved at: ", log_path)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
