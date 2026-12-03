@@ -7,6 +7,7 @@ public class WeaponEffects : MonoBehaviour
     [SerializeField] private Image muzzleFlash;
     [SerializeField] private Text ammoText;
     [SerializeField] private TouchAimController aimController;
+    [SerializeField] private NetworkBattleController battleController;
 
     [Header("Energy")]
     [SerializeField] private int magazineCapacity = 30;
@@ -45,6 +46,7 @@ public class WeaponEffects : MonoBehaviour
         nextFireTime = Time.unscaledTime + fireInterval;
         magazine--;
         UpdateAmmo();
+        if (battleController != null) battleController.RegisterLocalShot();
 
         if (aimController != null)
             aimController.ApplyRecoil(recoilStrength);

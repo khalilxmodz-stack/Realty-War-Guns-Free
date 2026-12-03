@@ -79,6 +79,43 @@ public static class KixProjectBuilder
             new Vector2(1f, 0.5f), new Vector2(0.35f, 1f),
             new Vector2(1f, 0.5f), new Vector2(-24f, 0f), Vector2.zero);
 
+        Text networkStatus = CreateText("LAN Status", canvasObject.transform, whiteSprite,
+            "LAN: OFFLINE", 18, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0.5f, 1f), new Vector2(0f, -225f), new Vector2(420f, 34f),
+            new Color(0.45f, 0.9f, 1f, 1f));
+        InputField hostAddress = CreateNetworkAddressInput(
+            canvasObject.transform, whiteSprite, new Vector2(0f, -275f));
+        Button hostButton = CreateActionButton("HOST LAN Button", canvasObject.transform,
+            whiteSprite, "HOST", new Vector2(-115f, -330f), new Vector2(135f, 62f));
+        Button joinButton = CreateActionButton("JOIN LAN Button", canvasObject.transform,
+            whiteSprite, "JOIN", new Vector2(35f, -330f), new Vector2(135f, 62f));
+        Button leaveButton = CreateActionButton("LEAVE LAN Button", canvasObject.transform,
+            whiteSprite, "LEAVE", new Vector2(185f, -330f), new Vector2(135f, 62f));
+
+        Text localHealth = CreateText("Local Health", canvasObject.transform, whiteSprite,
+            "YOU  HP 100", 20, TextAnchor.MiddleLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(28f, -390f), new Vector2(220f, 34f),
+            new Color(0.35f, 1f, 0.55f, 1f));
+        Text opponentHealth = CreateText("Opponent Health", canvasObject.transform, whiteSprite,
+            "OPPONENT --", 20, TextAnchor.MiddleRight,
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-28f, -390f), new Vector2(240f, 34f),
+            new Color(1f, 0.55f, 0.4f, 1f));
+
+        GameObject networkObject = new GameObject("LAN Battle Controller");
+        NetworkBattleController networkController = networkObject.AddComponent<NetworkBattleController>();
+        SerializedObject networkData = new SerializedObject(networkController);
+        networkData.FindProperty("hostAddressInput").objectReferenceValue = hostAddress;
+        networkData.FindProperty("networkStatusText").objectReferenceValue = networkStatus;
+        networkData.FindProperty("healthText").objectReferenceValue = localHealth;
+        networkData.FindProperty("opponentHealthText").objectReferenceValue = opponentHealth;
+        networkData.ApplyModifiedPropertiesWithoutUndo();
+        hostButton.onClick.AddListener(networkController.StartHost);
+        joinButton.onClick.AddListener(networkController.JoinHost);
+        leaveButton.onClick.AddListener(networkController.Disconnect);
+
         // Detailed fictional energy rifle assembled from lightweight UI geometry.
         GameObject weaponRootObject = new GameObject(
             "Energy Rifle Root", typeof(RectTransform));
@@ -169,6 +206,7 @@ public static class KixProjectBuilder
         SerializedObject effectsData = new SerializedObject(effects);
         effectsData.FindProperty("muzzleFlash").objectReferenceValue = muzzleFlash;
         effectsData.FindProperty("ammoText").objectReferenceValue = ammoText;
+        effectsData.FindProperty("battleController").objectReferenceValue = networkController;
         effectsData.ApplyModifiedPropertiesWithoutUndo();
         fireButton.onClick.AddListener(effects.Fire);
 
@@ -308,6 +346,50 @@ public static class KixProjectBuilder
         rect.anchoredPosition = anchoredPosition;
         rect.sizeDelta = sizeDelta;
         return text;
+    }
+
+    private static InputField CreateNetworkAddressInput(Transform parent, Sprite sprite,
+        Vector2 position)
+    {
+        Image background = CreateImage("Host IPv4 Input Background", parent, sprite,
+            new Color(0.025f, 0.07f, 0.10f, 0.95f));
+        Anchor(background.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0.5f, 1f), position, new Vector2(330f, 48f));
+
+        GameObject textObject = new GameObject("Input Text",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        textObject.transform.SetParent(background.transform, false);
+        Text valueText = textObject.GetComponent<Text>();
+        valueText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        valueText.fontSize = 20;
+        valueText.color = Color.white;
+        valueText.alignment = TextAnchor.MiddleLeft;
+        valueText.supportRichText = false;
+        Stretch(valueText.rectTransform);
+        valueText.rectTransform.offsetMin = new Vector2(12f, 3f);
+        valueText.rectTransform.offsetMax = new Vector2(-12f, -3f);
+
+        GameObject placeholderObject = new GameObject("Placeholder",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        placeholderObject.transform.SetParent(background.transform, false);
+        Text placeholder = placeholderObject.GetComponent<Text>();
+        placeholder.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        placeholder.fontSize = 18;
+        placeholder.fontStyle = FontStyle.Italic;
+        placeholder.color = new Color(0.6f, 0.7f, 0.75f, 0.8f);
+        placeholder.text = "Host IPv4 e.g. 192.168.1.10";
+        placeholder.alignment = TextAnchor.MiddleLeft;
+        Stretch(placeholder.rectTransform);
+        placeholder.rectTransform.offsetMin = new Vector2(12f, 3f);
+        placeholder.rectTransform.offsetMax = new Vector2(-12f, -3f);
+
+        InputField input = background.gameObject.AddComponent<InputField>();
+        input.textComponent = valueText;
+        input.placeholder = placeholder;
+        input.characterLimit = 15;
+        input.contentType = InputField.ContentType.DecimalNumber;
+        input.lineType = InputField.LineType.SingleLine;
+        return input;
     }
 
     private static Button CreateFireButton(Transform parent, Sprite sprite)
