@@ -1,4 +1,4 @@
-name: Unity Android Build
+name: Godot Android Build
 
 on:
   workflow_dispatch:
@@ -7,26 +7,25 @@ on:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Export Android APK
     runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.7
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build with Unity
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-        with:
-          targetPlatform: Android
-          buildMethod: KixProjectBuilder.BuildAndroid
-          buildsPath: build
-          buildName: RealtyWarGunsFree
-          versioning: Semantic
+      - name: Import Godot project
+        run: godot --headless --editor --path . --quit
 
-      - name: Upload build artifacts
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/RealtyWarGunsFree.apk
+
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Realty-War-Guns-Free-Android
-          path: build/Android/
+          path: build/RealtyWarGunsFree.apk
           if-no-files-found: error

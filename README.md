@@ -1,60 +1,42 @@
 # Realty War Guns Free
 
-A phone-based augmented-reality FPS prototype using a local rear-camera feed, a fictional sci-fi energy weapon HUD, and a planned Wi-Fi LAN multiplayer mode.
+Godot 4.7 mobile FPS / camera-overlay prototype. Android export is configured through GitHub Actions and does not require a Unity license.
 
-## Current prototype
+## Current Godot prototype (0.5.0)
 
-- Unity 2022.3.62f1
-- Android portrait layout
-- Rear camera preview through `WebCamTexture`
-- On-screen FPS HUD, crosshair, fictional energy rifle and fire button
-- Local camera video stays on each device; multiplayer will synchronize gameplay data only
+- Godot 4.7, GDScript, GL Compatibility renderer.
+- Portrait Android interface with rear-camera feed lookup through Godot CameraServer / CameraTexture.
+- Fictional energy rifle HUD, touch aim reticle, fire cooldown, 30-cell magazine, 120 reserve cells, and reload.
+- Wi-Fi LAN duel over UDP port 47777: one host and one joining client.
+- Host-authoritative prototype health (100 HP) and 10 damage per shot.
+- Camera frames stay on the local device; only small gameplay packets are sent over LAN.
 
-## Create the first scene
+## Open and run
 
-1. Open this repository as a Unity project with Unity 2022.3.62f1.
-2. Wait for packages to import.
-3. In the Unity menu, select **KIX > Create First FPS Camera Scene**.
-4. Open `Assets/Scenes/Main.unity` and press Play.
+1. Install Godot 4.7 with Android export templates.
+2. Import this repository's `project.godot`.
+3. Run the main scene at `scenes/Main.tscn`.
 
-The scene builder is also run automatically by the Android CI build method.
+## Android APK
 
-## Android build
+The repository contains `export_presets.cfg` and the workflow `.github/workflows/android-build.yml`. Push to `main` or manually run **Godot Android Build** in GitHub Actions. Download the APK from the workflow's Artifacts section.
 
-The GitHub Actions workflow is in `.github/workflows/android-build.yml`. Add a valid Unity license as the repository Actions secret named `UNITY_LICENSE`, then run the **Unity Android Build** workflow. The build artifact is uploaded to the workflow run.
+No `UNITY_LICENSE` secret is used.
 
-## Important
+## LAN test
 
-This is an early camera/HUD prototype. It does not yet include AR world tracking, player hit detection, or LAN multiplayer. The weapon and firing effect are entirely virtual.
+1. Connect both Android phones to the same Wi-Fi network.
+2. On the first phone, tap **HOST**.
+3. Find the first phone's local IPv4 address in Android Wi-Fi details.
+4. On the second phone, enter that IPv4 address and tap **JOIN**.
+5. Tap **FIRE** to send a prototype hit; tap **LEAVE** to disconnect.
 
-## V0.2 controls and visual updates
+UDP port: `47777`. This prototype supports one host and one client. It uses direct-hit events rather than AR collision. UDP events do not yet have ACK/retry or duplicate suppression, so packets can be lost on weak Wi-Fi.
 
-- Drag on the left/center area of the screen to move the aim reticle.
-- The fictional energy rifle follows the aim slightly and has a subtle idle sway.
-- The rifle HUD is assembled from lightweight UI shapes (scope, barrel, receiver, grip, stock and cyan energy core).
-- The rear camera feed applies orientation correction and center-crops to fill the display without stretching the image.
-- The FIRE button remains on the right side of the HUD.
+## Camera note
 
-The aim control currently moves the on-screen reticle only; it does not yet perform world-space AR hit detection or shared multiplayer aiming. The camera and UI still require a Unity Android build and on-device testing.
+Godot 4.7 exposes Android camera feeds through CameraServer. The app requests Android camera permission, selects the back-facing feed, and displays it through CameraTexture. Actual camera availability and orientation still require testing on the target phone. The camera feed is never sent over the network.
 
+## Testing status
 
-## V0.3 weapon controls
-
-- The energy rifle has a 30-cell magazine and 120 reserve energy cells.
-- Tap **RELOAD** to transfer reserve cells into the magazine.
-- Firing is rate-limited and produces a short energy muzzle flash.
-- Each shot adds a small visual weapon kick and reticle pulse that smoothly recover.
-- Reloading and firing use unscaled time so their timing is not affected by time scale.
-- These are local prototype mechanics; no damage or networked hit registration is implemented yet.
-
-
-## V0.4 LAN health and damage prototype
-
-- Each player starts with 100 HP. A successful energy shot deals 10 prototype damage.
-- The host is authoritative for health. The joining player sends shot events; the host sends health snapshots.
-- LAN uses compact UDP messages on port 47777. Enter the host phone's local IPv4 address on the joining phone.
-- Both phones must use the same Wi-Fi/LAN. Camera video remains local and is never transmitted.
-- This prototype supports one host and one joining player. A host rejects additional clients while occupied. Shots currently count as direct hits; AR world-space collision, distance, and line-of-sight checks are not implemented.
-- State snapshots are sent at 10 Hz, with a heartbeat and six-second timeout. The UDP receive loop runs on a background thread and passes packets to Unity's main thread.
-- Host: tap HOST. Join: enter the host phone's IPv4 address and tap JOIN. Tap LEAVE to disconnect.
-- Network smoothness depends on Wi-Fi quality, router client isolation, Android network permissions, and device performance. This has not yet been tested on physical Android devices.
+The Unity project files have been replaced with a Godot project. This migration has not yet been compiled by Godot or tested on physical Android devices. GitHub Actions will reveal whether the selected Godot CI image includes the required Android export templates and SDK for this build.

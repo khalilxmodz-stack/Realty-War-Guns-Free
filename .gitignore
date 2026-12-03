@@ -1,24 +1,17 @@
-[Ll]ibrary/
-[Tt]emp/
-[Oo]bj/
-[Bb]uild/
-[Bb]uilds/
-[Ll]ogs/
-[Uu]ser[Ss]ettings/
-[Mm]emoryCaptures/
-[Rr]ecordings/
-.vs/
+# Godot generated files
+.godot/
+.import/
+export.cfg
+export_credentials.cfg
+*.translation
+
+# Android build output
+build/
+*.apk
+*.aab
+
+# Editor / OS
+.vscode/
 .idea/
-.gradle/
 .DS_Store
 Thumbs.db
-*.csproj
-*.sln
-*.user
-*.pidb
-*.booproj
-*.svd
-*.pdb
-*.mdb
-*.opendb
-*.VC.db
