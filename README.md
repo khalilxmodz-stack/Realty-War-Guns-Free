@@ -1,10 +1,10 @@
 # Realty War Guns Free
 
-Godot 4.7 mobile FPS / camera-overlay prototype. Android export is configured through GitHub Actions and does not require a Unity license.
+Godot 4.7.2 mobile FPS / camera-overlay prototype. Android export is configured through GitHub Actions and does not require a Unity license.
 
 ## Current Godot prototype (0.5.0)
 
-- Godot 4.7, GDScript, GL Compatibility renderer.
+- Godot 4.7.2, GDScript, GL Compatibility renderer.
 - Portrait Android interface with rear-camera feed lookup through Godot CameraServer / CameraTexture.
 - Fictional energy rifle HUD, touch aim reticle, fire cooldown, 30-cell magazine, 120 reserve cells, and reload.
 - Wi-Fi LAN duel over UDP port 47777: one host and one joining client.
@@ -13,7 +13,7 @@ Godot 4.7 mobile FPS / camera-overlay prototype. Android export is configured th
 
 ## Open and run
 
-1. Install Godot 4.7 with Android export templates.
+1. Install Godot 4.7.2 with Android export templates.
 2. Import this repository's `project.godot`.
 3. Run the main scene at `scenes/Main.tscn`.
 
@@ -35,7 +35,7 @@ UDP port: `47777`. This prototype supports one host and one client. It uses dire
 
 ## Camera note
 
-Godot 4.7 exposes Android camera feeds through CameraServer. The app requests Android camera permission, selects the back-facing feed, and displays it through CameraTexture. Actual camera availability and orientation still require testing on the target phone. The camera feed is never sent over the network.
+Godot 4.7.2 exposes Android camera feeds through CameraServer. The app requests Android camera permission, selects the back-facing feed, and displays it through CameraTexture. Actual camera availability and orientation still require testing on the target phone. The camera feed is never sent over the network.
 
 ## Testing status
 
