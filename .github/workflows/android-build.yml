@@ -45,14 +45,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Create Android debug signing keystore
+        run: |
+          keytool -genkeypair -noprompt -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          test -s debug.keystore
+
       - name: Import and validate Godot project
         run: godot --headless --editor --path . --quit
 
-      - name: Export Android APK
+      - name: Export signed Android APK
         run: |
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/RealtyWarGunsFree.apk
           test -s build/RealtyWarGunsFree.apk
+          jarsigner -verify -verbose -certs build/RealtyWarGunsFree.apk
+          jarsigner -verify build/RealtyWarGunsFree.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
