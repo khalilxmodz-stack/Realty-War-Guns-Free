@@ -180,7 +180,7 @@ func _process(delta: float) -> void:
 		crosshair.position.y = -28.0 - recoil * 8.0
 		weapon_view.position.y = size.y - 275 + recoil * 12.0
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and event.position.x < size.x * 0.78:
 			dragging = true
