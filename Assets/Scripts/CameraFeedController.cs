@@ -11,6 +11,10 @@ public class CameraFeedController : MonoBehaviour
     [SerializeField] private Text statusText;
 
     private WebCamTexture cameraTexture;
+    private RectTransform viewRect;
+    private int lastScreenWidth;
+    private int lastScreenHeight;
+    private int lastRotation = -1;
 
     private IEnumerator Start()
     {
@@ -19,6 +23,10 @@ public class CameraFeedController : MonoBehaviour
             SetStatus("Camera view is not configured.");
             yield break;
         }
+
+        viewRect = cameraView.rectTransform;
+        cameraView.color = Color.white;
+        cameraView.raycastTarget = false;
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (!Permission.HasUserAuthorizedPermission(Permission.Camera))
@@ -73,15 +81,64 @@ public class CameraFeedController : MonoBehaviour
             yield break;
         }
 
-        cameraView.rectTransform.localEulerAngles =
-            new Vector3(0f, 0f, -cameraTexture.videoRotationAngle);
+        UpdateCameraLayout();
+        SetStatus("");
+    }
+
+    private void Update()
+    {
+        if (cameraTexture == null || !cameraTexture.isPlaying ||
+            cameraTexture.width <= 16 || viewRect == null)
+            return;
+
+        if (lastScreenWidth != Screen.width ||
+            lastScreenHeight != Screen.height ||
+            lastRotation != cameraTexture.videoRotationAngle)
+        {
+            UpdateCameraLayout();
+        }
+    }
+
+    private void UpdateCameraLayout()
+    {
+        int rotation = cameraTexture.videoRotationAngle;
+        viewRect.localEulerAngles = new Vector3(0f, 0f, -rotation);
+
+        float cameraWidth = cameraTexture.width;
+        float cameraHeight = cameraTexture.height;
+        if (rotation == 90 || rotation == 270)
+        {
+            float swap = cameraWidth;
+            cameraWidth = cameraHeight;
+            cameraHeight = swap;
+        }
+
+        float cameraAspect = cameraWidth / cameraHeight;
+        float screenAspect = (float)Screen.width / Mathf.Max(1, Screen.height);
+        Rect uv = new Rect(0f, 0f, 1f, 1f);
+
+        // Fill the screen without stretching the camera image.
+        if (cameraAspect > screenAspect)
+        {
+            uv.width = screenAspect / cameraAspect;
+            uv.x = (1f - uv.width) * 0.5f;
+        }
+        else
+        {
+            uv.height = cameraAspect / screenAspect;
+            uv.y = (1f - uv.height) * 0.5f;
+        }
 
         if (cameraTexture.videoVerticallyMirrored)
         {
-            cameraView.uvRect = new Rect(0f, 1f, 1f, -1f);
+            uv.y += uv.height;
+            uv.height = -uv.height;
         }
 
-        SetStatus("");
+        cameraView.uvRect = uv;
+        lastScreenWidth = Screen.width;
+        lastScreenHeight = Screen.height;
+        lastRotation = rotation;
     }
 
     private void SetStatus(string message)
