@@ -118,6 +118,22 @@ func _try_start_camera() -> bool:
         return false
 
     active_feed = selected_feed
+    var feed_type: int = active_feed.get_datatype()
+    var feed_name: String = active_feed.get_name()
+    var feed_position: int = active_feed.get_position()
+    print("CAMERA DEBUG | name=", feed_name, " id=", active_feed.get_id(),
+        " position=", feed_position, " datatype=", feed_type,
+        " size/format info=", active_feed.get_formats())
+
+    if feed_type == CameraFeed.FEED_EXTERNAL:
+        _set_status("CAMERA ERROR: FEED_EXTERNAL (native Android bridge required)")
+        push_error("Camera feed '%s' returned FEED_EXTERNAL. A normal CameraTexture/TextureRect path cannot convert this external stream." % feed_name)
+        return false
+
+    if feed_type == CameraFeed.FEED_NOIMAGE:
+        _set_status("CAMERA ERROR: feed has no image")
+        return false
+
     active_feed.set_active(true)
 
     camera_texture = CameraTexture.new()
@@ -142,9 +158,15 @@ func _try_start_camera() -> bool:
         var packed_material := ShaderMaterial.new()
         packed_material.shader = packed_shader
         material = packed_material
-    else:
+    elif feed_type == CameraFeed.FEED_RGB:
         camera_texture.which_feed = CameraServer.FEED_RGBA_IMAGE
         material = null
+    else:
+        _set_status("CAMERA ERROR: unsupported feed type %d" % feed_type)
+        push_error("Unsupported CameraFeed datatype: %d" % feed_type)
+        active_feed.set_active(false)
+        active_feed = null
+        return false
 
     camera_texture.camera_is_active = true
     if chroma_texture != null:
