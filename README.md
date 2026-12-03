@@ -1,1 +1,28 @@
-Realty-War-Guns-Free
+# Realty War Guns Free
+
+A phone-based augmented-reality FPS prototype using a local rear-camera feed, a fictional sci-fi energy weapon HUD, and a planned Wi-Fi LAN multiplayer mode.
+
+## Current prototype
+
+- Unity 2022.3.62f1
+- Android portrait layout
+- Rear camera preview through `WebCamTexture`
+- On-screen FPS HUD, crosshair, fictional energy rifle and fire button
+- Local camera video stays on each device; multiplayer will synchronize gameplay data only
+
+## Create the first scene
+
+1. Open this repository as a Unity project with Unity 2022.3.62f1.
+2. Wait for packages to import.
+3. In the Unity menu, select **KIX > Create First FPS Camera Scene**.
+4. Open `Assets/Scenes/Main.unity` and press Play.
+
+The scene builder is also run automatically by the Android CI build method.
+
+## Android build
+
+The GitHub Actions workflow is in `.github/workflows/android-build.yml`. Add a valid Unity license as the repository Actions secret named `UNITY_LICENSE`, then run the **Unity Android Build** workflow. The build artifact is uploaded to the workflow run.
+
+## Important
+
+This is an early camera/HUD prototype. It does not yet include AR world tracking, player hit detection, or LAN multiplayer. The weapon and firing effect are entirely virtual.
