@@ -46,6 +46,7 @@ public class NetworkBattleController : MonoBehaviour
     private float nextHeartbeat;
     private float nextState;
     private float lastPacketTime;
+    private float nextClientDamageTime;
     private int localHealth = 100;
     private int opponentHealth = 100;
     private string status = "LAN: OFFLINE";
