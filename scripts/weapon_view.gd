@@ -26,7 +26,7 @@ func _build_3d_weapon() -> void:
     weapon_viewport.add_child(world)
 
     var camera := Camera3D.new()
-    camera.position = Vector3(0.0, 0.0, 5.8)
+    camera.position = Vector3(0.0, 0.0, 8.5)
     camera.fov = 42.0
     world.add_child(camera)
     camera.look_at(Vector3(0.0, 0.0, 0.0))
