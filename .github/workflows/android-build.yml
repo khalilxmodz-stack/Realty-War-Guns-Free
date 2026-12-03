@@ -19,6 +19,7 @@ jobs:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         with:
           targetPlatform: Android
+          buildMethod: KixProjectBuilder.BuildAndroid
           buildsPath: build
           buildName: RealtyWarGunsFree
           versioning: Semantic
@@ -27,5 +28,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Realty-War-Guns-Free-Android
-          path: build/
+          path: build/Android/
           if-no-files-found: error
