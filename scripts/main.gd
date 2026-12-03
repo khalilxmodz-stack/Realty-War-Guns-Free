@@ -188,9 +188,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif not event.pressed:
 			dragging = false
 	elif event is InputEventScreenDrag and dragging:
-		var delta := event.position - last_touch
+		var drag_delta: Vector2 = event.position - last_touch
 		last_touch = event.position
-		aim_offset += delta * 0.65
+		aim_offset += drag_delta * 0.65
 		aim_offset.x = clampf(aim_offset.x, -size.x * 0.3, size.x * 0.3)
 		aim_offset.y = clampf(aim_offset.y, -size.y * 0.25, size.y * 0.25)
 		crosshair.position = Vector2(size.x * 0.5 - 28, size.y * 0.5 - 28) + aim_offset
