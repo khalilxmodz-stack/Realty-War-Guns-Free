@@ -161,6 +161,33 @@ func _button(caption: String, at: Vector2, dimensions: Vector2, bottom_right := 
 	button.add_theme_font_size_override("font_size", 19)
 	button.add_theme_color_override("font_color", Color("eaffff"))
 	button.add_theme_color_override("font_hover_color", Color("22e6ef"))
+	button.add_theme_font_size_override("font_size", 19)
+
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.015, 0.045, 0.075, 0.88)
+	normal.border_color = Color("25eaff")
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(9)
+	normal.shadow_color = Color(0.0, 0.85, 1.0, 0.22)
+	normal.shadow_size = 5
+	normal.content_margin_left = 8
+	normal.content_margin_right = 8
+	normal.content_margin_top = 5
+	normal.content_margin_bottom = 5
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.02, 0.16, 0.21, 0.96)
+	hover.border_color = Color("a4fbff")
+	hover.shadow_size = 9
+
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.0, 0.28, 0.34, 1.0)
+	pressed.border_color = Color("ffffff")
+
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("focus", normal)
 	return button
 
 func _process(delta: float) -> void:
