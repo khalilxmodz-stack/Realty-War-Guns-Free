@@ -172,6 +172,12 @@ public static class KixProjectBuilder
         effectsData.ApplyModifiedPropertiesWithoutUndo();
         fireButton.onClick.AddListener(effects.Fire);
 
+        Button reloadButton = CreateActionButton(
+            "RELOAD Button", canvasObject.transform, whiteSprite,
+            "RELOAD", new Vector2(-285f, 95f), new Vector2(135f, 90f)
+        );
+        reloadButton.onClick.AddListener(effects.Reload);
+
         RectTransform reticle = CreateCrosshair(canvasObject.transform, whiteSprite);
 
         GameObject aimObject = new GameObject("Touch Aim Controller");
@@ -180,6 +186,10 @@ public static class KixProjectBuilder
         aimData.FindProperty("reticle").objectReferenceValue = reticle;
         aimData.FindProperty("weaponRoot").objectReferenceValue = weaponRoot;
         aimData.ApplyModifiedPropertiesWithoutUndo();
+
+        SerializedObject effectsReferences = new SerializedObject(effects);
+        effectsReferences.FindProperty("aimController").objectReferenceValue = aimController;
+        effectsReferences.ApplyModifiedPropertiesWithoutUndo();
 
         CreateText("Aim Hint", canvasObject.transform, whiteSprite,
             "DRAG TO AIM", 18, TextAnchor.MiddleLeft,
@@ -311,6 +321,25 @@ public static class KixProjectBuilder
 
         Text label = CreateText("FIRE Label", image.transform, sprite,
             "FIRE", 26, TextAnchor.MiddleCenter,
+            Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f));
+        label.rectTransform.offsetMin = Vector2.zero;
+        label.rectTransform.offsetMax = Vector2.zero;
+        return button;
+    }
+
+    private static Button CreateActionButton(string name, Transform parent, Sprite sprite,
+        string labelText, Vector2 position, Vector2 size)
+    {
+        Image image = CreateImage(name, parent, sprite,
+            new Color(0.045f, 0.28f, 0.36f, 0.94f));
+        Anchor(image.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(1f, 0f), position, size);
+
+        Button button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+
+        Text label = CreateText(name + " Label", image.transform, sprite,
+            labelText, 19, TextAnchor.MiddleCenter,
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f));
         label.rectTransform.offsetMin = Vector2.zero;
         label.rectTransform.offsetMax = Vector2.zero;

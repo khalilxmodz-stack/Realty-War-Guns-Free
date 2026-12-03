@@ -36,3 +36,13 @@ This is an early camera/HUD prototype. It does not yet include AR world tracking
 - The FIRE button remains on the right side of the HUD.
 
 The aim control currently moves the on-screen reticle only; it does not yet perform world-space AR hit detection or shared multiplayer aiming. The camera and UI still require a Unity Android build and on-device testing.
+
+
+## V0.3 weapon controls
+
+- The energy rifle has a 30-cell magazine and 120 reserve energy cells.
+- Tap **RELOAD** to transfer reserve cells into the magazine.
+- Firing is rate-limited and produces a short energy muzzle flash.
+- Each shot adds a small visual weapon kick and reticle pulse that smoothly recover.
+- Reloading and firing use unscaled time so their timing is not affected by time scale.
+- These are local prototype mechanics; no damage or networked hit registration is implemented yet.

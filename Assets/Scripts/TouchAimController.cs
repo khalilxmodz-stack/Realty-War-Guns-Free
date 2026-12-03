@@ -13,15 +13,18 @@ public class TouchAimController : MonoBehaviour
     [SerializeField] private float maxVertical = 420f;
     [SerializeField] private float weaponFollow = 0.16f;
     [SerializeField] private float idleSway = 2.5f;
+    [SerializeField] private float recoilRecovery = 9f;
 
     private Vector2 aimOffset;
     private Vector2 targetAimOffset;
     private Vector2 reticleHome;
     private Vector2 weaponHome;
     private Vector2 dragOrigin;
+    private Vector2 recoilOffset;
     private bool dragging;
     private int activeFingerId = -1;
     private float swayTime;
+    private float reticleKick;
 
     private void Start()
     {
@@ -37,9 +40,16 @@ public class TouchAimController : MonoBehaviour
 
         float blend = 1f - Mathf.Exp(-smoothSpeed * Time.unscaledDeltaTime);
         aimOffset = Vector2.Lerp(aimOffset, targetAimOffset, blend);
+        recoilOffset = Vector2.Lerp(recoilOffset, Vector2.zero,
+            1f - Mathf.Exp(-recoilRecovery * Time.unscaledDeltaTime));
+        reticleKick = Mathf.Lerp(reticleKick, 0f,
+            1f - Mathf.Exp(-recoilRecovery * Time.unscaledDeltaTime));
 
         if (reticle != null)
+        {
             reticle.anchoredPosition = reticleHome + aimOffset;
+            reticle.localScale = Vector3.one * (1f + reticleKick);
+        }
 
         if (weaponRoot != null)
         {
@@ -50,7 +60,8 @@ public class TouchAimController : MonoBehaviour
             ) * idleSway;
 
             weaponRoot.anchoredPosition = weaponHome +
-                new Vector2(aimOffset.x * weaponFollow, -aimOffset.y * weaponFollow) + sway;
+                new Vector2(aimOffset.x * weaponFollow, -aimOffset.y * weaponFollow) +
+                sway + recoilOffset;
         }
     }
 
@@ -58,36 +69,51 @@ public class TouchAimController : MonoBehaviour
     {
         if (Input.touchCount > 0)
         {
-            for (int i = 0; i < Input.touchCount; i++)
+            if (!dragging)
             {
-                Touch touch = Input.GetTouch(i);
-
-                if (touch.phase == TouchPhase.Began && touch.position.x < Screen.width * 0.78f)
+                for (int i = 0; i < Input.touchCount; i++)
                 {
-                    dragging = true;
-                    activeFingerId = touch.fingerId;
-                    dragOrigin = touch.position;
+                    Touch candidate = Input.GetTouch(i);
+                    if (candidate.phase == TouchPhase.Began &&
+                        candidate.position.x < Screen.width * 0.78f)
+                    {
+                        dragging = true;
+                        activeFingerId = candidate.fingerId;
+                        dragOrigin = candidate.position;
+                        break;
+                    }
                 }
-                else if (dragging && touch.fingerId == activeFingerId)
+            }
+
+            if (dragging)
+            {
+                for (int i = 0; i < Input.touchCount; i++)
                 {
+                    Touch touch = Input.GetTouch(i);
+                    if (touch.fingerId != activeFingerId)
+                        continue;
+
                     if (touch.phase == TouchPhase.Moved)
                     {
                         Vector2 delta = touch.position - dragOrigin;
                         dragOrigin = touch.position;
                         AddAimDelta(delta);
                     }
-                    else if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                    else if (touch.phase == TouchPhase.Ended ||
+                             touch.phase == TouchPhase.Canceled)
                     {
                         dragging = false;
                         activeFingerId = -1;
                     }
+                    break;
                 }
             }
         }
 #if UNITY_EDITOR || UNITY_STANDALONE
         else
         {
-            if (Input.GetMouseButtonDown(0) && Input.mousePosition.x < Screen.width * 0.78f)
+            if (Input.GetMouseButtonDown(0) &&
+                Input.mousePosition.x < Screen.width * 0.78f)
             {
                 dragging = true;
                 dragOrigin = Input.mousePosition;
@@ -111,6 +137,12 @@ public class TouchAimController : MonoBehaviour
         targetAimOffset += delta * sensitivity;
         targetAimOffset.x = Mathf.Clamp(targetAimOffset.x, -maxHorizontal, maxHorizontal);
         targetAimOffset.y = Mathf.Clamp(targetAimOffset.y, -maxVertical, maxVertical);
+    }
+
+    public void ApplyRecoil(float strength)
+    {
+        recoilOffset += new Vector2(Random.Range(-strength * 0.2f, strength * 0.2f), strength);
+        reticleKick = Mathf.Min(reticleKick + 0.16f, 0.5f);
     }
 
     public void RecenterAim()
