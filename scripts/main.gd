@@ -1116,6 +1116,7 @@ func _fire() -> void:
         return
     var accepted: bool = bool(network.call("request_fire"))
     if not accepted:
+        fire_cooldown = 0.16
         return
     fire_cooldown = 0.115
     recoil = minf(recoil + 1.0, 3.0)
@@ -1128,11 +1129,15 @@ func _reload() -> void:
     network.call("request_reload")
 
 func _on_network_action_confirmed(action: String, accepted: bool) -> void:
+    if action == "fire":
+        if accepted:
+            _play_sound(fire_audio)
+        else:
+            fire_cooldown = maxf(fire_cooldown, 0.16)
+        return
     if not accepted:
         return
-    if action == "fire":
-        _play_sound(fire_audio)
-    elif action == "reload":
+    if action == "reload":
         _play_sound(reload_audio)
         if is_instance_valid(weapon_view):
             weapon_view.call("play_reload")

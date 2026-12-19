@@ -11,8 +11,9 @@ signal grenade_exploded(landing: Vector2, damage: int, enemy_hit: bool)
 
 const PORT := 47777
 const MAX_CLIENTS := 1
-const ENET_CHANNELS := 2
+const ENET_CHANNELS := 3
 const STATE_CHANNEL := 1
+const MOVE_CHANNEL := 2
 const MAX_HP := 100
 const MAGAZINE_SIZE := 30
 const START_RESERVE := 120
@@ -192,6 +193,10 @@ func _request_action(action: String, aim_bias: float = 0.0) -> bool:
         return host_accepted
 
     if connected:
+        var now := Time.get_ticks_msec()
+        if action == "fire" and (client_magazine <= 0 or client_reload_until_ms > now):
+            action_confirmed.emit(action, false)
+            return false
         next_request_id += 1
         _rpc_request_action.rpc_id(1, action, next_request_id, aim_bias)
         return true
@@ -353,7 +358,7 @@ func _rpc_request_snapshot() -> void:
     if sender == client_peer_id and connected:
         _send_state_snapshot()
 
-@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+@rpc("any_peer", "call_remote", "unreliable_ordered", 2)
 func _rpc_submit_move_input(direction: Vector2) -> void:
     if not hosting or not connected:
         return
