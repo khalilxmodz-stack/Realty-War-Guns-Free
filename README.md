@@ -12,7 +12,7 @@ Realty War Guns Free is a lightweight 3D FPS arena prototype. The active match v
 - First-person 3D camera with touch-drag aiming and a centered reticle.
 - Procedural 3D humanoid avatars for the host and client, plus a practice target in offline mode.
 - Separate physics hitboxes for the head and torso.
-- Server-side `PhysicsDirectSpaceState3D.intersect_ray()` hit detection. Accepted shots consume ammunition, but only a ray that first intersects the opponent's hitbox can cause damage.
+- Server-side `RayCast3D.force_raycast_update()` hit detection. Accepted shots consume ammunition, but only a ray that first intersects the opponent's hitbox can cause damage.
 - Arena walls and floor participate in physics queries, so a wall can block a shot.
 - Body hits deal 12 HP; head hits deal 30 HP.
 - Offline target practice uses the same 3D raycast and hitbox path.
@@ -46,7 +46,7 @@ Firing no longer applies automatic damage merely because a fire event was accept
 1. The local `Camera3D` supplies the forward aiming direction.
 2. The client includes this direction with the fire request.
 3. The host uses the shooter's server-known avatar position as the ray origin.
-4. The host runs a physics ray query against arena geometry and player hitboxes.
+4. The host updates a dedicated RayCast3D against arena geometry and player hitboxes.
 5. Damage is applied only when the first hit is the opponent's head or torso hitbox.
 
 An accepted miss still consumes one round. A wall or other arena collider in front of the player hitbox blocks the hit. The head hitbox deals 30 HP and the torso hitbox deals 12 HP. The offline practice target uses this same raycast path.

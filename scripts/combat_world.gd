@@ -8,6 +8,7 @@ var client_avatar: CharacterBody3D
 var practice_avatar: CharacterBody3D
 var practice_target: CharacterBody3D
 var aim_camera: Camera3D
+var shot_ray: RayCast3D
 var active_camera_slot := ""
 var zoom_enabled := false
 var camera_yaw := 0.0
@@ -23,6 +24,15 @@ func _ready() -> void:
     practice_target.position = Vector3(0.0, 0.0, -7.5)
     practice_target.rotation.y = PI
     _attach_camera(practice_avatar, "practice_player")
+    shot_ray = RayCast3D.new()
+    shot_ray.name = "AuthoritativeShotRay"
+    shot_ray.enabled = true
+    shot_ray.collision_mask = ARENA_COLLISION_LAYER
+    shot_ray.collide_with_areas = true
+    shot_ray.collide_with_bodies = true
+    shot_ray.hit_from_inside = false
+    shot_ray.target_position = Vector3(0.0, 0.0, -80.0)
+    add_child(shot_ray)
     _apply_zoom()
 
 func _build_environment() -> void:
@@ -280,29 +290,32 @@ func raycast_player(shooter_slot: String, target_slot: String, aim_direction: Ve
     if aim_direction.length_squared() < 0.25:
         return {"hit": false, "zone": "", "distance": 0.0}
 
+    if not is_instance_valid(shot_ray):
+        return {"hit": false, "zone": "", "distance": 0.0}
+
     var ray_direction := aim_direction.normalized()
     var ray_origin := shooter.global_position + Vector3(0.0, 1.62, 0.0)
-    var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_direction * 80.0, ARENA_COLLISION_LAYER)
-    query.collide_with_areas = true
-    query.collide_with_bodies = true
-    query.hit_from_inside = false
-    var excluded_rids: Array[RID] = [shooter.get_rid()]
+    shot_ray.global_transform = Transform3D(Basis.looking_at(ray_direction, Vector3.UP), ray_origin)
+    shot_ray.target_position = Vector3(0.0, 0.0, -80.0)
+    shot_ray.clear_exceptions()
+    shot_ray.add_exception(shooter)
     for area_node in shooter.find_children("*", "Area3D", true, false):
         var own_hitbox := area_node as Area3D
         if own_hitbox != null:
-            excluded_rids.append(own_hitbox.get_rid())
-    query.exclude = excluded_rids
-    var result := get_world_3d().direct_space_state.intersect_ray(query)
-    if result.is_empty():
+            shot_ray.add_exception(own_hitbox)
+
+    # Force an immediate refresh because fire requests can arrive between physics ticks.
+    shot_ray.force_raycast_update()
+    if not shot_ray.is_colliding():
         return {"hit": false, "zone": "", "distance": 0.0}
 
-    var collider: Object = result.get("collider")
+    var collider: Object = shot_ray.get_collider()
     if collider is Area3D:
         var hitbox := collider as Area3D
         if str(hitbox.get_meta("player_slot", "")) == target_slot:
             return {
                 "hit": true,
                 "zone": str(hitbox.get_meta("zone", "body")),
-                "distance": float(result.get("position", ray_origin).distance_to(ray_origin))
+                "distance": float(ray_origin.distance_to(shot_ray.get_collision_point()))
             }
     return {"hit": false, "zone": "", "distance": 0.0}
