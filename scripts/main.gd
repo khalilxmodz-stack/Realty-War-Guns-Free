@@ -34,9 +34,17 @@ var recoil := 0.0
 var aim_offset := Vector2.ZERO
 var dragging_aim := false
 var last_aim_touch := Vector2.ZERO
+var startup_fallback: CanvasLayer
+var startup_status: Label
+var pending_optional_components := 0
 
 func _ready() -> void:
     Engine.max_fps = 60
+    startup_fallback = get_node_or_null("StartupFallback") as CanvasLayer
+    if is_instance_valid(startup_fallback):
+        startup_status = startup_fallback.get_node_or_null("Background/Status") as Label
+        _set_startup_status("BUILDING GAME INTERFACE...")
+
     _build_interface()
 
     network = NetworkBattleScript.new()
@@ -53,11 +61,53 @@ func _ready() -> void:
     _on_ammo_updated(30, 120, false, 0.0)
     _on_medkit_updated(false, 0.0)
 
-func _build_interface() -> void:
+    # Camera startup and 3D view-model construction must not block HUD creation.
+    pending_optional_components = 2
+    call_deferred("_attach_camera_feed")
+    call_deferred("_attach_weapon_view")
+
+func _set_startup_status(message: String) -> void:
+    if is_instance_valid(startup_status):
+        startup_status.text = message
+
+func _optional_component_ready() -> void:
+    pending_optional_components -= 1
+    if pending_optional_components <= 0 and is_instance_valid(startup_fallback):
+        startup_fallback.queue_free()
+        startup_fallback = null
+        startup_status = null
+
+func _attach_camera_feed() -> void:
+    if is_instance_valid(camera_view):
+        return
+    _set_startup_status("STARTING REAR CAMERA...")
     camera_view = CameraFeedScript.new()
     camera_view.name = "CameraFeed"
     camera_view.z_index = -100
     add_child(camera_view)
+    _optional_component_ready()
+
+func _attach_weapon_view() -> void:
+    if is_instance_valid(weapon_view):
+        return
+    _set_startup_status("LOADING 3D FIRST-PERSON WEAPON...")
+    weapon_view = WeaponViewScript.new()
+    weapon_view.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+    weapon_view.offset_left = -510
+    weapon_view.offset_top = -440
+    weapon_view.offset_right = 18
+    weapon_view.offset_bottom = 20
+    weapon_view.z_index = 15
+    add_child(weapon_view)
+    _optional_component_ready()
+
+func _build_interface() -> void:
+    var fallback_background := ColorRect.new()
+    fallback_background.color = Color("101923")
+    fallback_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    fallback_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    fallback_background.z_index = -200
+    add_child(fallback_background)
 
     var shade := ColorRect.new()
     shade.color = Color(0.01, 0.025, 0.045, 0.08)
@@ -116,15 +166,6 @@ func _build_interface() -> void:
     crosshair_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
     crosshair_v.z_index = 30
     add_child(crosshair_v)
-
-    weapon_view = WeaponViewScript.new()
-    weapon_view.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-    weapon_view.offset_left = -510
-    weapon_view.offset_top = -440
-    weapon_view.offset_right = 18
-    weapon_view.offset_bottom = 20
-    weapon_view.z_index = 15
-    add_child(weapon_view)
 
     ammo_label = _label("AMMO 30 / 120", 16, Color("7fffff"))
     ammo_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -421,8 +462,9 @@ func _process(delta: float) -> void:
 
     if recoil > 0.0:
         recoil = move_toward(recoil, 0.0, delta * 5.0)
-        weapon_view.offset_top = -440.0 + recoil * 10.0
-        weapon_view.offset_bottom = 20.0 + recoil * 10.0
+        if is_instance_valid(weapon_view):
+            weapon_view.offset_top = -440.0 + recoil * 10.0
+            weapon_view.offset_bottom = 20.0 + recoil * 10.0
         _update_crosshair_position(Vector2(0.0, -recoil * 6.0))
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -454,18 +496,23 @@ func _update_crosshair_position(extra_offset: Vector2 = Vector2.ZERO) -> void:
 func _fire() -> void:
     if fire_cooldown > 0.0:
         return
+    if not is_instance_valid(network):
+        return
     var accepted: bool = bool(network.call("request_fire"))
     if not accepted:
         return
     fire_cooldown = 0.12
     recoil = minf(recoil + 1.0, 3.0)
-    weapon_view.call("play_recoil")
+    if is_instance_valid(weapon_view):
+        weapon_view.call("play_recoil")
 
 func _reload() -> void:
-    network.call("request_reload")
+    if is_instance_valid(network):
+        network.call("request_reload")
 
 func _heal() -> void:
-    network.call("request_medkit")
+    if is_instance_valid(network):
+        network.call("request_medkit")
 
 func _on_status_updated(message: String) -> void:
     if is_instance_valid(lan_status_label):
