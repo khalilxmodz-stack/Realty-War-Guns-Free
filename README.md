@@ -1,54 +1,45 @@
 # Realty War Guns Free
 
-Godot 4.7.2 Android camera-overlay FPS prototype. Android APK export runs through GitHub Actions.
+Godot 4.7.2 Android camera-overlay first-person shooter prototype.
 
-## Current prototype (0.9.0)
+## Current prototype (0.10.0)
 
-- Godot 4.7.2, GDScript, GL Compatibility renderer.
-- Immersive Android display and expandable canvas layout to fill wide and tall screen aspect ratios.
-- Rear-camera feed through Godot CameraServer / CameraTexture.
-- Explicit Android camera format selection before activation.
-- RGB, packed YCbCr, split Y/CbCr, and external camera texture paths.
-- Camera overlay uses a 960x540 target stream where supported; diagnostic camera status is kept out of the gameplay view.
-- First-person weapon is built from real 3D MeshInstance3D geometry and rendered in a transparent SubViewport; it is not a 2D sprite.
-- Reduced weapon viewport resolution, disabled weapon-part shadow casting, and visible-only SubViewport updates to reduce rendering work on mobile.
-- Top-right MENU with a LAN MULTIPLAYER entry. Host, Join, and Leave controls are inside that panel.
-- Touch aim reticle, fire cooldown, 30-cell magazine, 120 reserve cells, and reload.
-- Wi-Fi LAN duel over UDP port 47777: one host and one joining client; host-authoritative prototype health.
-- Camera frames stay on the local device; only small gameplay packets are sent over LAN.
-- COPY LOG button removed from the game interface. Diagnostic logs are still written privately to `user://camera_diagnostic.log` for troubleshooting.
+- Android rear-camera feed through Godot CameraServer / CameraTexture, selecting a supported format nearest to 1280x720.
+- First-person 3D rifle view model aimed away from the camera along the depth axis, with low-poly 3D forearms and gloves.
+- 3D view model uses a dedicated transparent SubViewport with mobile-friendly materials and disabled mesh shadows.
+- Health bar, enemy HP display, 30-round magazine, 120 reserve rounds, reload, and a +35 health medkit.
+- Custom touch controls mode: drag FIRE, RELOAD, and HEAL buttons to new positions; positions are saved in `user://custom_controls.cfg`.
+- LAN now uses Godot's ENet high-level multiplayer API over UDP, with reliable RPC messages for shots, reload requests, healing, and authoritative state updates.
+- One host and one joining client on port 47777. Host validates fire cooldown, ammo, reload state, medkit cooldown, and health before applying changes.
+- A button press currently represents a direct-hit event in this camera-overlay prototype; world-space hitboxes, player avatars, and aim-ray collision are not implemented yet.
+- Camera frames remain local and are never sent over the network.
 
-## Open and run
+## Controls
 
-1. Install Godot 4.7.2 with Android export templates.
-2. Import `project.godot`.
-3. Run `scenes/Main.tscn`.
-
-## Android APK
-
-Push to `main` or manually run **Godot Android Build** in GitHub Actions. Download the APK from that workflow's Artifacts section. The workflow validates project import, exports a signed APK, and verifies its signature.
+- Drag on the left side of the screen to move the aim reticle.
+- Tap FIRE to send a shot.
+- Tap RELOAD to refill the magazine from reserve.
+- Tap HEAL +35 to restore health; a cooldown prevents repeated healing.
+- Open MENU → CUSTOM CONTROLS to reposition FIRE, RELOAD, and HEAL. Tap DONE to save.
+- Open MENU → LAN MULTIPLAYER to host or join another phone on the same Wi-Fi network.
 
 ## LAN multiplayer
 
-1. Tap **MENU** in the top-right corner.
-2. Select **LAN MULTIPLAYER**.
-3. Connect both phones to the same Wi-Fi network.
-4. On the first phone, tap **HOST**.
-5. On the second phone, enter the first phone's local IPv4 address and tap **JOIN**.
-6. Tap **LEAVE** to disconnect.
+1. Both phones must be connected to the same Wi-Fi network.
+2. On the first phone, select MENU → LAN MULTIPLAYER → HOST.
+3. On the second phone, enter the first phone's local IPv4 address and select JOIN.
+4. The host is authoritative for both players' health, ammunition, reloads, fire cooldown, and medkit cooldown.
+5. Use LEAVE to disconnect.
 
-UDP port: `47777`. This prototype supports one host and one client. It uses direct-hit events rather than AR collision and does not yet have packet acknowledgement/retry or duplicate suppression.
+UDP port: `47777`. ENet provides reliable delivery for gameplay RPCs. The current prototype supports one host and one client. This does not yet provide public-internet matchmaking or NAT traversal.
 
-## Camera troubleshooting
+## Camera and performance
 
-- Grant camera permission when Android asks and keep it enabled in Android App info.
-- The app reads `CameraFeed.get_formats()` and calls `CameraFeed.set_format()` before activating the camera.
-- It prefers an efficient YUV 4:2:0 format near 960x540 when the device provides one.
-- Camera startup messages and failure messages are no longer drawn over gameplay. Diagnostic details remain in `user://camera_diagnostic.log`.
-- Camera frames are never sent through the LAN connection.
+- The camera selects the supported feed format closest to 1280x720, preferring YUV 4:2:0 where available.
+- If a device does not expose 1280x720, the nearest supported camera format is selected.
+- The first-person model is low-poly and rendered in a 720x480 transparent SubViewport; unnecessary mesh shadows are disabled.
+- The application caps rendering at 60 FPS. Real camera FPS and thermal performance must be tested on a physical Android phone.
 
-## Performance notes
+## Android build
 
-The game caps rendering at 60 FPS for more predictable mobile power and thermal behaviour. The camera feed target is lower than 720p when an appropriate device format exists. The weapon is rendered at a reduced SubViewport resolution, with mesh shadows disabled; the viewport updates only when visible.
-
-A successful cloud build does not replace physical-device testing. Actual camera FPS, screen fill, touch response, and thermal performance must still be checked on the target Android phone.
+Godot 4.7.2 with Android export templates is required. Push to `main` or run the **Godot Android Build** workflow. The Android preset includes CAMERA and INTERNET permissions.

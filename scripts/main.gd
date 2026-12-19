@@ -9,6 +9,7 @@ var crosshair_h: ColorRect
 var crosshair_v: ColorRect
 var ammo_label: Label
 var health_label: Label
+var health_bar: ProgressBar
 var enemy_label: Label
 var lan_status_label: Label
 var ip_input: LineEdit
@@ -18,27 +19,36 @@ var menu_panel: PanelContainer
 var lan_panel: PanelContainer
 var network: Node
 
-var magazine := 30
-var reserve_cells := 120
+var fire_button: Button
+var reload_button: Button
+var heal_button: Button
+var custom_done_button: Button
+var custom_hint: Label
+var custom_buttons: Array[Control] = []
+var custom_mode := false
+var dragged_control: Control
+var last_custom_touch := Vector2.ZERO
+
 var fire_cooldown := 0.0
-var reloading := false
-var reload_left := 0.0
 var recoil := 0.0
 var aim_offset := Vector2.ZERO
-var dragging := false
-var last_touch := Vector2.ZERO
+var dragging_aim := false
+var last_aim_touch := Vector2.ZERO
 
 func _ready() -> void:
     Engine.max_fps = 60
     _build_interface()
+
     network = NetworkBattleScript.new()
+    network.name = "NetworkBattle"
     add_child(network)
     network.status_updated.connect(_on_status_updated)
     network.health_updated.connect(_on_health_updated)
-    _update_ammo()
+    network.ammo_updated.connect(_on_ammo_updated)
+    network.medkit_updated.connect(_on_medkit_updated)
+
+    _load_custom_layout()
     _on_status_updated("LAN: OFFLINE")
-    _on_health_updated(100, 100, false)
-    _update_crosshair_position()
 
 func _build_interface() -> void:
     camera_view = CameraFeedScript.new()
@@ -47,82 +57,109 @@ func _build_interface() -> void:
     add_child(camera_view)
 
     var shade := ColorRect.new()
-    shade.color = Color(0.01, 0.025, 0.045, 0.10)
+    shade.color = Color(0.01, 0.025, 0.045, 0.08)
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
     shade.z_index = -90
     add_child(shade)
 
-    var title := _label("REALTY // WAR GUNS", 22, Color("66f5ff"))
-    title.position = Vector2(18, 18)
-    title.size = Vector2(340, 34)
+    var title := _label("REALTY // WAR GUNS", 21, Color("66f5ff"))
+    title.position = Vector2(18, 14)
+    title.size = Vector2(340, 32)
     title.z_index = 10
     add_child(title)
 
-    health_label = _label("YOU HP 100", 18, Color("8cffbd"))
-    health_label.position = Vector2(18, 58)
-    health_label.size = Vector2(190, 30)
+    health_label = _label("HEALTH 100", 16, Color("eafff6"))
+    health_label.position = Vector2(18, 48)
+    health_label.size = Vector2(170, 25)
     health_label.z_index = 10
     add_child(health_label)
 
-    enemy_label = _label("ENEMY --", 18, Color("ffb0a8"))
-    enemy_label.position = Vector2(18, 91)
-    enemy_label.size = Vector2(220, 30)
+    health_bar = ProgressBar.new()
+    health_bar.position = Vector2(18, 76)
+    health_bar.size = Vector2(190, 16)
+    health_bar.min_value = 0
+    health_bar.max_value = 100
+    health_bar.value = 100
+    health_bar.show_percentage = false
+    health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    health_bar.z_index = 10
+    var health_bg := StyleBoxFlat.new()
+    health_bg.bg_color = Color(0.05, 0.07, 0.08, 0.85)
+    health_bg.set_corner_radius_all(5)
+    var health_fill := StyleBoxFlat.new()
+    health_fill.bg_color = Color("38e78c")
+    health_fill.set_corner_radius_all(5)
+    health_bar.add_theme_stylebox_override("background", health_bg)
+    health_bar.add_theme_stylebox_override("fill", health_fill)
+    add_child(health_bar)
+
+    enemy_label = _label("ENEMY --", 15, Color("ffb0a8"))
+    enemy_label.position = Vector2(18, 98)
+    enemy_label.size = Vector2(210, 24)
     enemy_label.z_index = 10
     add_child(enemy_label)
 
     crosshair_h = ColorRect.new()
-    crosshair_h.color = Color("7fffff")
-    crosshair_h.size = Vector2(30, 3)
+    crosshair_h.color = Color("b4ffff")
+    crosshair_h.size = Vector2(28, 2)
     crosshair_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
     crosshair_h.z_index = 30
     add_child(crosshair_h)
 
     crosshair_v = ColorRect.new()
-    crosshair_v.color = Color("7fffff")
-    crosshair_v.size = Vector2(3, 30)
+    crosshair_v.color = Color("b4ffff")
+    crosshair_v.size = Vector2(2, 28)
     crosshair_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
     crosshair_v.z_index = 30
     add_child(crosshair_v)
 
     weapon_view = WeaponViewScript.new()
     weapon_view.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-    weapon_view.offset_left = -430
-    weapon_view.offset_top = -315
-    weapon_view.offset_right = -12
-    weapon_view.offset_bottom = -12
+    weapon_view.offset_left = -510
+    weapon_view.offset_top = -440
+    weapon_view.offset_right = 18
+    weapon_view.offset_bottom = 20
     weapon_view.z_index = 15
     add_child(weapon_view)
 
-    ammo_label = _label("", 17, Color("7fffff"))
+    ammo_label = _label("AMMO 30 / 120", 16, Color("7fffff"))
     ammo_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
     ammo_label.offset_left = 18
-    ammo_label.offset_top = -52
-    ammo_label.offset_right = 250
-    ammo_label.offset_bottom = -18
+    ammo_label.offset_top = -42
+    ammo_label.offset_right = 240
+    ammo_label.offset_bottom = -12
     ammo_label.z_index = 20
     add_child(ammo_label)
 
-    var fire := _button("FIRE", Vector2(-164, -182), Vector2(142, 82), true)
-    fire.z_index = 25
-    fire.pressed.connect(_fire)
-    add_child(fire)
+    fire_button = _button("FIRE", Vector2(-164, -190), Vector2(142, 82), true)
+    fire_button.z_index = 25
+    fire_button.pressed.connect(_fire)
+    add_child(fire_button)
 
-    var reload := _button("RELOAD", Vector2(-164, -88), Vector2(142, 58), true)
-    reload.z_index = 25
-    reload.pressed.connect(_reload)
-    add_child(reload)
+    reload_button = _button("RELOAD", Vector2(-164, -96), Vector2(142, 58), true)
+    reload_button.z_index = 25
+    reload_button.pressed.connect(_reload)
+    add_child(reload_button)
 
+    heal_button = _button("HEAL +35", Vector2(-322, -96), Vector2(146, 58), true)
+    heal_button.z_index = 25
+    heal_button.pressed.connect(_heal)
+    add_child(heal_button)
+
+    custom_buttons = [fire_button, reload_button, heal_button]
     _build_menu()
     _build_lan_panel()
+    _build_custom_controls_ui()
+    _update_crosshair_position()
 
 func _build_menu() -> void:
-    menu_button = _button("MENU", Vector2.ZERO, Vector2(132, 48))
+    menu_button = _button("MENU", Vector2.ZERO, Vector2(124, 46))
     menu_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-    menu_button.offset_left = -150
-    menu_button.offset_top = 16
+    menu_button.offset_left = -142
+    menu_button.offset_top = 14
     menu_button.offset_right = -18
-    menu_button.offset_bottom = 64
+    menu_button.offset_bottom = 60
     menu_button.z_index = 90
     menu_button.pressed.connect(_toggle_menu)
     add_child(menu_button)
@@ -130,9 +167,9 @@ func _build_menu() -> void:
     menu_panel = PanelContainer.new()
     menu_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
     menu_panel.offset_left = -292
-    menu_panel.offset_top = 72
+    menu_panel.offset_top = 68
     menu_panel.offset_right = -18
-    menu_panel.offset_bottom = 180
+    menu_panel.offset_bottom = 230
     menu_panel.add_theme_stylebox_override("panel", _panel_style())
     menu_panel.z_index = 100
     menu_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -140,18 +177,22 @@ func _build_menu() -> void:
     add_child(menu_panel)
 
     var content := VBoxContainer.new()
-    content.add_theme_constant_override("separation", 10)
+    content.add_theme_constant_override("separation", 9)
     menu_panel.add_child(content)
 
-    var heading := _label("GAME MENU", 17, Color("66f5ff"))
-    content.add_child(heading)
+    content.add_child(_label("GAME MENU", 17, Color("66f5ff")))
 
-    var multiplayer := _button("LAN MULTIPLAYER", Vector2.ZERO, Vector2(240, 46))
+    var multiplayer := _button("LAN MULTIPLAYER", Vector2.ZERO, Vector2(240, 44))
     multiplayer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     multiplayer.pressed.connect(_open_lan_panel)
     content.add_child(multiplayer)
 
-    var close := _button("CLOSE", Vector2.ZERO, Vector2(240, 40))
+    var custom := _button("CUSTOM CONTROLS", Vector2.ZERO, Vector2(240, 44))
+    custom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    custom.pressed.connect(_begin_custom_controls)
+    content.add_child(custom)
+
+    var close := _button("CLOSE", Vector2.ZERO, Vector2(240, 38))
     close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     close.pressed.connect(func(): menu_panel.visible = false)
     content.add_child(close)
@@ -159,10 +200,10 @@ func _build_menu() -> void:
 func _build_lan_panel() -> void:
     lan_panel = PanelContainer.new()
     lan_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-    lan_panel.offset_left = -218
-    lan_panel.offset_top = -145
-    lan_panel.offset_right = 218
-    lan_panel.offset_bottom = 145
+    lan_panel.offset_left = -225
+    lan_panel.offset_top = -155
+    lan_panel.offset_right = 225
+    lan_panel.offset_bottom = 155
     lan_panel.add_theme_stylebox_override("panel", _panel_style())
     lan_panel.z_index = 110
     lan_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -170,48 +211,69 @@ func _build_lan_panel() -> void:
     add_child(lan_panel)
 
     var content := VBoxContainer.new()
-    content.add_theme_constant_override("separation", 12)
+    content.add_theme_constant_override("separation", 10)
     lan_panel.add_child(content)
 
-    var heading := _label("LAN MULTIPLAYER", 21, Color("66f5ff"))
-    content.add_child(heading)
-
+    content.add_child(_label("LAN MULTIPLAYER", 21, Color("66f5ff")))
     lan_status_label = _label("LAN: OFFLINE", 15, Color("d9faff"))
     content.add_child(lan_status_label)
 
     ip_input = LineEdit.new()
     ip_input.placeholder_text = "Host IPv4 (e.g. 192.168.1.5)"
-    ip_input.custom_minimum_size = Vector2(0, 46)
+    ip_input.custom_minimum_size = Vector2(0, 44)
     ip_input.add_theme_font_size_override("font_size", 16)
     content.add_child(ip_input)
 
     var actions := HBoxContainer.new()
-    actions.add_theme_constant_override("separation", 8)
+    actions.add_theme_constant_override("separation", 7)
     content.add_child(actions)
 
-    var host := _button("HOST", Vector2.ZERO, Vector2(112, 48))
+    var host := _button("HOST", Vector2.ZERO, Vector2(112, 46))
     host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     host.pressed.connect(func(): network.call("start_host"))
     actions.add_child(host)
 
-    var join := _button("JOIN", Vector2.ZERO, Vector2(112, 48))
+    var join := _button("JOIN", Vector2.ZERO, Vector2(112, 46))
     join.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     join.pressed.connect(func(): network.call("join_host", ip_input.text))
     actions.add_child(join)
 
-    var leave := _button("LEAVE", Vector2.ZERO, Vector2(112, 48))
+    var leave := _button("LEAVE", Vector2.ZERO, Vector2(112, 46))
     leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     leave.pressed.connect(func(): network.call("leave_game"))
     actions.add_child(leave)
 
-    var back := _button("BACK TO GAME", Vector2.ZERO, Vector2(180, 42))
+    var back := _button("BACK TO GAME", Vector2.ZERO, Vector2(180, 40))
     back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     back.pressed.connect(func(): lan_panel.visible = false)
     content.add_child(back)
 
+func _build_custom_controls_ui() -> void:
+    custom_hint = _label("DRAG FIRE / RELOAD / HEAL TO MOVE THEM", 15, Color("ffffff"))
+    custom_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+    custom_hint.offset_left = -220
+    custom_hint.offset_top = 16
+    custom_hint.offset_right = 220
+    custom_hint.offset_bottom = 44
+    custom_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    custom_hint.z_index = 150
+    custom_hint.visible = false
+    add_child(custom_hint)
+
+    custom_done_button = _button("DONE", Vector2.ZERO, Vector2(100, 42))
+    custom_done_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+    custom_done_button.offset_left = -118
+    custom_done_button.offset_top = 14
+    custom_done_button.offset_right = -18
+    custom_done_button.offset_bottom = 56
+    custom_done_button.z_index = 160
+    custom_done_button.visible = false
+    custom_done_button.pressed.connect(_finish_custom_controls)
+    add_child(custom_done_button)
+
 func _panel_style() -> StyleBoxFlat:
     var style := StyleBoxFlat.new()
-    style.bg_color = Color(0.012, 0.035, 0.055, 0.96)
+    style.bg_color = Color(0.012, 0.035, 0.055, 0.97)
     style.border_color = Color("25eaff")
     style.set_border_width_all(2)
     style.set_corner_radius_all(12)
@@ -231,6 +293,73 @@ func _toggle_menu() -> void:
 func _open_lan_panel() -> void:
     menu_panel.visible = false
     lan_panel.visible = true
+
+func _begin_custom_controls() -> void:
+    menu_panel.visible = false
+    lan_panel.visible = false
+    custom_mode = true
+    menu_button.visible = false
+    custom_done_button.visible = true
+    custom_hint.visible = true
+
+func _finish_custom_controls() -> void:
+    _save_custom_layout()
+    custom_mode = false
+    dragged_control = null
+    custom_done_button.visible = false
+    custom_hint.visible = false
+    menu_button.visible = true
+
+func _input(event: InputEvent) -> void:
+    if not custom_mode:
+        return
+
+    if event is InputEventScreenTouch:
+        if event.pressed:
+            for control in custom_buttons:
+                if control.get_global_rect().has_point(event.position):
+                    dragged_control = control
+                    last_custom_touch = event.position
+                    get_viewport().set_input_as_handled()
+                    return
+        elif dragged_control != null:
+            dragged_control = null
+            _save_custom_layout()
+            get_viewport().set_input_as_handled()
+
+    elif event is InputEventScreenDrag and dragged_control != null:
+        var delta := event.position - last_custom_touch
+        last_custom_touch = event.position
+        dragged_control.offset_left += delta.x
+        dragged_control.offset_right += delta.x
+        dragged_control.offset_top += delta.y
+        dragged_control.offset_bottom += delta.y
+        get_viewport().set_input_as_handled()
+
+func _load_custom_layout() -> void:
+    var config := ConfigFile.new()
+    if config.load("user://custom_controls.cfg") != OK:
+        return
+    var buttons := {"fire": fire_button, "reload": reload_button, "heal": heal_button}
+    for key in buttons:
+        var control: Control = buttons[key]
+        control.offset_left = float(config.get_value(key, "left", control.offset_left))
+        control.offset_top = float(config.get_value(key, "top", control.offset_top))
+        control.offset_right = float(config.get_value(key, "right", control.offset_right))
+        control.offset_bottom = float(config.get_value(key, "bottom", control.offset_bottom))
+
+func _save_custom_layout() -> void:
+    var config := ConfigFile.new()
+    var buttons := {"fire": fire_button, "reload": reload_button, "heal": heal_button}
+    for key in buttons:
+        var control: Control = buttons[key]
+        config.set_value(key, "left", control.offset_left)
+        config.set_value(key, "top", control.offset_top)
+        config.set_value(key, "right", control.offset_right)
+        config.set_value(key, "bottom", control.offset_bottom)
+    var error := config.save("user://custom_controls.cfg")
+    if error != OK:
+        push_warning("Could not save custom touch controls: " + str(error))
 
 func _label(text_value: String, font_size: int, color: Color) -> Label:
     var label := Label.new()
@@ -258,7 +387,7 @@ func _button(caption: String, at: Vector2, dimensions: Vector2, bottom_right := 
     button.add_theme_color_override("font_hover_color", Color("22e6ef"))
 
     var normal := StyleBoxFlat.new()
-    normal.bg_color = Color(0.015, 0.045, 0.075, 0.90)
+    normal.bg_color = Color(0.015, 0.045, 0.075, 0.91)
     normal.border_color = Color("25eaff")
     normal.set_border_width_all(2)
     normal.set_corner_radius_all(9)
@@ -287,67 +416,53 @@ func _process(delta: float) -> void:
     if fire_cooldown > 0.0:
         fire_cooldown = maxf(0.0, fire_cooldown - delta)
 
-    if reloading:
-        reload_left -= delta
-        if reload_left <= 0.0:
-            var needed := 30 - magazine
-            var transfer := mini(needed, reserve_cells)
-            magazine += transfer
-            reserve_cells -= transfer
-            reloading = false
-            _update_ammo()
-
     if recoil > 0.0:
         recoil = move_toward(recoil, 0.0, delta * 5.0)
-        _update_crosshair_position(Vector2(0.0, -recoil * 8.0))
-        weapon_view.offset_top = -315.0 + recoil * 10.0
-        weapon_view.offset_bottom = -12.0 + recoil * 10.0
+        weapon_view.offset_top = -440.0 + recoil * 10.0
+        weapon_view.offset_bottom = 20.0 + recoil * 10.0
+        _update_crosshair_position(Vector2(0.0, -recoil * 6.0))
 
 func _unhandled_input(event: InputEvent) -> void:
+    if custom_mode or (lan_panel != null and lan_panel.visible) or (menu_panel != null and menu_panel.visible):
+        return
+
     if event is InputEventScreenTouch:
-        if event.pressed and event.position.x < size.x * 0.78:
-            dragging = true
-            last_touch = event.position
+        if event.pressed and event.position.x < size.x * 0.76:
+            dragging_aim = true
+            last_aim_touch = event.position
         elif not event.pressed:
-            dragging = false
-    elif event is InputEventScreenDrag and dragging:
-        var drag_delta: Vector2 = event.position - last_touch
-        last_touch = event.position
-        aim_offset += drag_delta * 0.65
+            dragging_aim = false
+
+    elif event is InputEventScreenDrag and dragging_aim:
+        var drag_delta: Vector2 = event.position - last_aim_touch
+        last_aim_touch = event.position
+        aim_offset += drag_delta * 0.55
         aim_offset.x = clampf(aim_offset.x, -size.x * 0.3, size.x * 0.3)
         aim_offset.y = clampf(aim_offset.y, -size.y * 0.25, size.y * 0.25)
         _update_crosshair_position()
-        weapon_view.offset_left = -430.0 + aim_offset.x * 0.12
 
 func _update_crosshair_position(extra_offset: Vector2 = Vector2.ZERO) -> void:
     if not is_instance_valid(crosshair_h) or not is_instance_valid(crosshair_v):
         return
     var center := size * 0.5 + aim_offset + extra_offset
-    crosshair_h.position = center - Vector2(15.0, 1.5)
-    crosshair_v.position = center - Vector2(1.5, 15.0)
+    crosshair_h.position = center - Vector2(14.0, 1.0)
+    crosshair_v.position = center - Vector2(1.0, 14.0)
 
 func _fire() -> void:
-    if reloading or fire_cooldown > 0.0:
+    if fire_cooldown > 0.0:
         return
-    if magazine <= 0:
-        ammo_label.text = "EMPTY // RELOAD"
+    var accepted: bool = bool(network.call("request_fire"))
+    if not accepted:
         return
-    magazine -= 1
-    fire_cooldown = 0.14
+    fire_cooldown = 0.12
     recoil = minf(recoil + 1.0, 3.0)
     weapon_view.call("play_recoil")
-    network.call("register_local_shot")
-    _update_ammo()
 
 func _reload() -> void:
-    if reloading or magazine >= 30 or reserve_cells <= 0:
-        return
-    reloading = true
-    reload_left = 1.15
-    ammo_label.text = "RELOADING..."
+    network.call("request_reload")
 
-func _update_ammo() -> void:
-    ammo_label.text = "ENERGY  %02d / %03d" % [magazine, reserve_cells]
+func _heal() -> void:
+    network.call("request_medkit")
 
 func _on_status_updated(message: String) -> void:
     if is_instance_valid(lan_status_label):
@@ -355,9 +470,34 @@ func _on_status_updated(message: String) -> void:
 
 func _on_health_updated(local_value: int, enemy_value: int, online: bool) -> void:
     if is_instance_valid(health_label):
-        health_label.text = "YOU HP %03d" % local_value
+        health_label.text = "HEALTH %03d" % local_value
+    if is_instance_valid(health_bar):
+        health_bar.value = local_value
+        var fill := StyleBoxFlat.new()
+        fill.bg_color = Color("38e78c") if local_value > 50 else (Color("ffca55") if local_value > 25 else Color("ff5d68"))
+        fill.set_corner_radius_all(5)
+        health_bar.add_theme_stylebox_override("fill", fill)
     if is_instance_valid(enemy_label):
-        enemy_label.text = ("ENEMY HP %03d" % enemy_value) if online else "ENEMY --"
+        enemy_label.text = ("ENEMY HP %03d" % enemy_value) if online else "LAN PRACTICE"
+
+func _on_ammo_updated(magazine: int, reserve: int, reloading: bool, reload_seconds: float) -> void:
+    if not is_instance_valid(ammo_label):
+        return
+    if reloading:
+        ammo_label.text = "RELOADING  %.1f" % reload_seconds
+    else:
+        ammo_label.text = "AMMO  %02d / %03d" % [magazine, reserve]
+
+func _on_medkit_updated(ready: bool, cooldown_seconds: float) -> void:
+    if not is_instance_valid(heal_button):
+        return
+    heal_button.disabled = not ready
+    if ready:
+        heal_button.text = "HEAL +35"
+    elif cooldown_seconds > 0.0:
+        heal_button.text = "HEAL %.0fs" % ceilf(cooldown_seconds)
+    else:
+        heal_button.text = "HEAL"
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_RESIZED:
@@ -369,3 +509,5 @@ func _notification(what: int) -> void:
             lan_panel.visible = false
         if is_instance_valid(menu_panel):
             menu_panel.visible = false
+        if custom_mode:
+            _finish_custom_controls()

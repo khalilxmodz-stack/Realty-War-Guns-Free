@@ -13,7 +13,7 @@ var diagnostic_lines := PackedStringArray()
 
 const LOG_PATH := "user://camera_diagnostic.log"
 const CAMERA_PERMISSION := "android.permission.CAMERA"
-const TARGET_CAMERA_AREA := 960 * 540
+const TARGET_CAMERA_AREA := 1280 * 720
 
 const YCBCR_PACKED_SHADER := """
 shader_type canvas_item;

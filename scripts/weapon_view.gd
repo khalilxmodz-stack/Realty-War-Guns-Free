@@ -2,19 +2,17 @@ extends Control
 
 var weapon_viewport: SubViewport
 var rifle_root: Node3D
-var bob_clock := 0.0
+var sway_clock := 0.0
 
 func _ready() -> void:
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     clip_contents = true
-    _build_3d_weapon()
+    _build_first_person_weapon()
 
-func _build_3d_weapon() -> void:
-    # This is a real 3D first-person weapon: every part below is a 3D mesh rendered
-    # by its own camera into a transparent SubViewport (not a 2D weapon sprite).
+func _build_first_person_weapon() -> void:
     weapon_viewport = SubViewport.new()
-    weapon_viewport.name = "Weapon3DViewport"
-    weapon_viewport.size = Vector2i(560, 360)
+    weapon_viewport.name = "FirstPersonWeaponViewport"
+    weapon_viewport.size = Vector2i(720, 480)
     weapon_viewport.transparent_bg = true
     weapon_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
     weapon_viewport.world_3d = World3D.new()
@@ -27,122 +25,157 @@ func _build_3d_weapon() -> void:
     container.add_child(weapon_viewport)
 
     var world := Node3D.new()
-    world.name = "WeaponWorld"
+    world.name = "ViewModelWorld"
     weapon_viewport.add_child(world)
 
     var camera := Camera3D.new()
-    camera.position = Vector3(0.0, 0.0, 7.4)
-    camera.fov = 42.0
+    camera.name = "ViewModelCamera"
+    camera.position = Vector3(0.0, 0.0, 4.6)
+    camera.fov = 48.0
     world.add_child(camera)
-    camera.look_at(Vector3(0.0, 0.0, 0.0))
+    camera.look_at(Vector3(0.0, -0.12, -1.0))
 
     var key_light := DirectionalLight3D.new()
     key_light.rotation_degrees = Vector3(-35.0, -25.0, 0.0)
-    key_light.light_energy = 1.45
+    key_light.light_energy = 1.25
     world.add_child(key_light)
 
     var fill := OmniLight3D.new()
-    fill.position = Vector3(-1.0, 1.4, 2.1)
-    fill.light_color = Color("25eaff")
-    fill.light_energy = 1.1
-    fill.omni_range = 6.0
+    fill.position = Vector3(1.4, 1.1, 2.0)
+    fill.light_color = Color("a8c5d4")
+    fill.light_energy = 0.75
+    fill.omni_range = 5.0
     world.add_child(fill)
 
     rifle_root = Node3D.new()
-    rifle_root.name = "Rifle3D"
-    rifle_root.position = Vector3(0.10, -0.22, 0.0)
-    rifle_root.rotation_degrees = Vector3(-8.0, -8.0, -5.0)
+    rifle_root.name = "FirstPersonRifleAndArms"
+    rifle_root.position = Vector3(0.42, -0.60, -0.62)
+    rifle_root.rotation_degrees = Vector3(-4.0, -5.0, 0.0)
     world.add_child(rifle_root)
 
-    # Main weapon body, stock, and hand grip.
-    _box("Receiver", Vector3(0.0, 0.0, 0.0), Vector3(2.55, 0.48, 0.58), Color("172431"), Color("07131e"))
-    _box("Receiver side armor", Vector3(-0.38, 0.02, 0.34), Vector3(1.0, 0.34, 0.12), Color("26394a"))
-    _box("Receiver side inset", Vector3(-0.38, 0.02, 0.415), Vector3(0.68, 0.20, 0.035), Color("526c82"))
-    _box("Rear stock", Vector3(-1.72, -0.02, 0.0), Vector3(0.76, 0.38, 0.46), Color("111c2a"))
-    _box("Stock end plate", Vector3(-2.12, -0.02, 0.0), Vector3(0.15, 0.48, 0.54), Color("64798a"))
-    _box("Stock cheek rest", Vector3(-1.75, 0.22, 0.0), Vector3(0.62, 0.12, 0.43), Color("263748"))
-    _box("Pistol grip", Vector3(-0.30, -0.55, 0.0), Vector3(0.40, 0.78, 0.42), Color("172333"))
-    _box("Grip foot", Vector3(-0.30, -0.96, 0.0), Vector3(0.48, 0.12, 0.48), Color("607488"))
-    _box("Trigger guard", Vector3(0.36, -0.32, 0.0), Vector3(0.55, 0.08, 0.30), Color("8193a4"))
+    _build_rifle()
+    _build_gloved_arms()
 
-    # Three-dimensional barrel, muzzle brake, and front shroud.
-    _box("Front shroud", Vector3(1.45, 0.28, 0.0), Vector3(1.05, 0.18, 0.46), Color("40566b"))
-    _cylinder("Outer barrel", Vector3(1.83, 0.10, 0.0), 0.13, 0.13, 1.80, Color("26394a"), Vector3(0.0, 0.0, -90.0))
-    _cylinder("Muzzle brake", Vector3(2.73, 0.10, 0.0), 0.22, 0.18, 0.34, Color("0d1b2b"), Vector3(0.0, 0.0, -90.0), Color("22eaff"))
-    _cylinder("Muzzle inner ring", Vector3(2.91, 0.10, 0.0), 0.12, 0.12, 0.035, Color("91a7b7"), Vector3(0.0, 0.0, -90.0))
-    _box("Barrel top rail", Vector3(1.52, 0.43, 0.0), Vector3(1.45, 0.10, 0.40), Color("526579"))
+func _build_rifle() -> void:
+    # The weapon points away from the camera along -Z, as a first-person view model.
+    _box("Upper receiver", Vector3(0.0, 0.02, -0.08), Vector3(0.48, 0.34, 1.20), Color("29343b"))
+    _box("Lower receiver", Vector3(0.0, -0.22, 0.12), Vector3(0.43, 0.22, 0.72), Color("1b252c"))
+    _box("Receiver bevel", Vector3(0.0, -0.03, 0.12), Vector3(0.51, 0.08, 0.58), Color("52616a"))
+    _box("Stock", Vector3(0.0, -0.01, 0.72), Vector3(0.40, 0.32, 0.62), Color("202a30"))
+    _box("Stock cheek rest", Vector3(0.0, 0.18, 0.72), Vector3(0.37, 0.12, 0.48), Color("3c4a52"))
+    _box("Shoulder pad", Vector3(0.0, -0.02, 1.04), Vector3(0.43, 0.36, 0.12), Color("11191e"))
 
-    # Power-cell chamber with raised metal edges.
-    _box("Energy chamber", Vector3(0.05, -0.02, 0.35), Vector3(1.14, 0.28, 0.13), Color("263e52"))
-    _box("Cyan power cell", Vector3(0.08, -0.02, 0.44), Vector3(0.72, 0.14, 0.045), Color("35f4ff"), Color("16dfff", 2.2))
-    _box("Power cell cap", Vector3(-0.36, -0.02, 0.44), Vector3(0.12, 0.22, 0.05), Color("a6c6d6"))
+    _box("Handguard", Vector3(0.0, 0.02, -0.76), Vector3(0.43, 0.34, 0.78), Color("303d45"))
+    _box("Handguard top rail", Vector3(0.0, 0.25, -0.68), Vector3(0.32, 0.075, 0.92), Color("65747c"))
+    _cylinder("Long barrel", Vector3(0.0, 0.01, -1.34), 0.075, 0.075, 0.88, Color("151e24"))
+    _cylinder("Muzzle ring", Vector3(0.0, 0.01, -1.80), 0.12, 0.12, 0.13, Color("687780"))
+    _cylinder("Muzzle opening", Vector3(0.0, 0.01, -1.88), 0.085, 0.085, 0.035, Color("090e12"))
 
-    # Raised 3D optic and circular glass lens.
-    _box("Optic mount", Vector3(-0.34, 0.49, 0.0), Vector3(0.62, 0.12, 0.34), Color("111d2b"))
-    _cylinder("Holographic optic", Vector3(-0.34, 0.72, 0.0), 0.17, 0.17, 0.50, Color("263c50"))
-    _cylinder("Optic front glass", Vector3(-0.34, 0.72, 0.265), 0.125, 0.125, 0.025, Color("39eaff", 0.55), Vector3(90.0, 0.0, 0.0), Color("39eaff", 1.5))
-    _cylinder("Optic rear glass", Vector3(-0.34, 0.72, -0.265), 0.125, 0.125, 0.025, Color("183747"), Vector3(90.0, 0.0, 0.0))
+    _box("Magazine", Vector3(0.0, -0.49, -0.02), Vector3(0.27, 0.55, 0.34), Color("131b20"))
+    _box("Magazine base", Vector3(0.0, -0.78, -0.02), Vector3(0.31, 0.08, 0.38), Color("65727a"))
+    _box("Pistol grip", Vector3(0.0, -0.48, 0.36), Vector3(0.25, 0.51, 0.30), Color("182127"))
+    _box("Trigger guard", Vector3(0.0, -0.34, -0.04), Vector3(0.30, 0.08, 0.28), Color("7a8b94"))
 
-    # Cooling ports and top Picatinny rail: small real mesh parts.
+    _box("Optic base", Vector3(0.0, 0.27, -0.16), Vector3(0.32, 0.10, 0.34), Color("10191f"))
+    _cylinder("Optic body", Vector3(0.0, 0.47, -0.16), 0.14, 0.14, 0.32, Color("263943"))
+    _cylinder("Optic lens", Vector3(0.0, 0.47, -0.345), 0.105, 0.105, 0.025, Color("426b79", 0.65), Color("37eaff", 0.7))
+    _box("Optic side mount", Vector3(0.18, 0.40, -0.16), Vector3(0.08, 0.10, 0.28), Color("73828a"))
+
+    # Low-poly top and side details give the rifle depth without expensive textures.
     for i in range(5):
-        _box("Cooling vent %d" % i, Vector3(0.68 + i * 0.19, 0.12, 0.31), Vector3(0.075, 0.20, 0.045), Color("14d9ec"), Color("14d9ec", 0.9))
-    for i in range(5):
-        _box("Top rail tooth %d" % i, Vector3(-0.02 + i * 0.25, 0.51, 0.0), Vector3(0.13, 0.07, 0.48), Color("8498a9"))
+        _box("Rail notch %d" % i, Vector3(0.0, 0.32, -0.98 + i * 0.15), Vector3(0.36, 0.06, 0.055), Color("8b989e"))
+    for i in range(4):
+        _box("Handguard vent %d" % i, Vector3(0.225, 0.0, -1.05 + i * 0.17), Vector3(0.025, 0.12, 0.09), Color("11191e"))
+    _box("Left receiver panel", Vector3(-0.25, 0.0, 0.06), Vector3(0.035, 0.20, 0.48), Color("64727a"))
+    _box("Right receiver panel", Vector3(0.25, 0.0, 0.06), Vector3(0.035, 0.20, 0.48), Color("64727a"))
+
+func _build_gloved_arms() -> void:
+    var sleeve := Color("34434b")
+    var sleeve_light := Color("56656b")
+    var glove := Color("171e22")
+    var glove_trim := Color("4a555b")
+
+    # Left/support arm rises from the bottom-left and holds the fore-end.
+    _capsule("Left forearm sleeve", Vector3(-0.48, -0.93, 0.03), 0.19, 1.18, sleeve, Vector3(0.0, 0.0, -28.0))
+    _box("Left sleeve cuff", Vector3(-0.14, -0.43, -0.06), Vector3(0.28, 0.18, 0.30), sleeve_light, Vector3(0.0, 0.0, -28.0))
+    _box("Left glove palm", Vector3(-0.13, -0.31, -0.46), Vector3(0.36, 0.20, 0.40), glove, Vector3(0.0, 0.0, -12.0))
+    _box("Left glove thumb", Vector3(0.04, -0.25, -0.43), Vector3(0.13, 0.13, 0.30), glove_trim, Vector3(0.0, 0.0, -35.0))
+
+    # Right arm reaches the pistol grip from the lower-right of the screen.
+    _capsule("Right forearm sleeve", Vector3(0.72, -0.96, 0.35), 0.20, 1.16, sleeve, Vector3(0.0, 0.0, 24.0))
+    _box("Right sleeve cuff", Vector3(0.38, -0.42, 0.30), Vector3(0.30, 0.18, 0.32), sleeve_light, Vector3(0.0, 0.0, 24.0))
+    _box("Right glove palm", Vector3(0.18, -0.38, 0.26), Vector3(0.35, 0.22, 0.38), glove, Vector3(0.0, 0.0, 8.0))
+    _box("Right glove thumb", Vector3(0.38, -0.29, 0.22), Vector3(0.15, 0.13, 0.28), glove_trim, Vector3(0.0, 0.0, -22.0))
     for i in range(3):
-        _box("Side screw %d" % i, Vector3(-0.75 + i * 0.28, 0.02, 0.43), Vector3(0.07, 0.07, 0.025), Color("a3b6c3"))
+        _box("Right glove finger %d" % i, Vector3(0.08 + i * 0.09, -0.51, 0.16), Vector3(0.075, 0.13, 0.23), glove_trim)
 
-func _surface(color: Color, emission: Color = Color.BLACK) -> StandardMaterial3D:
+func _material(color: Color, emission: Color = Color.BLACK) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()
     material.albedo_color = color
-    material.metallic = 0.62
-    material.roughness = 0.34
+    material.metallic = 0.42
+    material.roughness = 0.48
     if emission != Color.BLACK:
         material.emission_enabled = true
         material.emission = emission
-        material.emission_energy_multiplier = 1.4
+        material.emission_energy_multiplier = 1.15
     return material
 
-func _box(part_name: String, at: Vector3, dimensions: Vector3, color: Color, emission: Color = Color.BLACK) -> void:
-    var mesh_instance := MeshInstance3D.new()
-    mesh_instance.name = part_name
+func _box(part_name: String, at: Vector3, dimensions: Vector3, color: Color, rotation: Vector3 = Vector3.ZERO) -> void:
+    var item := MeshInstance3D.new()
+    item.name = part_name
     var mesh := BoxMesh.new()
     mesh.size = dimensions
-    mesh_instance.mesh = mesh
-    mesh_instance.position = at
-    mesh_instance.material_override = _surface(color, emission)
-    mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    rifle_root.add_child(mesh_instance)
+    item.mesh = mesh
+    item.position = at
+    item.rotation_degrees = rotation
+    item.material_override = _material(color)
+    item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    rifle_root.add_child(item)
 
-func _cylinder(part_name: String, at: Vector3, top_radius: float, bottom_radius: float, height: float, color: Color, rotation: Vector3 = Vector3.ZERO, emission: Color = Color.BLACK) -> void:
-    var mesh_instance := MeshInstance3D.new()
-    mesh_instance.name = part_name
+func _cylinder(part_name: String, at: Vector3, top_radius: float, bottom_radius: float, height: float, color: Color, emission: Color = Color.BLACK) -> void:
+    var item := MeshInstance3D.new()
+    item.name = part_name
     var mesh := CylinderMesh.new()
     mesh.top_radius = top_radius
     mesh.bottom_radius = bottom_radius
     mesh.height = height
-    mesh.radial_segments = 16
-    mesh_instance.mesh = mesh
-    mesh_instance.position = at
-    mesh_instance.rotation_degrees = rotation
-    mesh_instance.material_override = _surface(color, emission)
-    mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    rifle_root.add_child(mesh_instance)
+    mesh.radial_segments = 20
+    item.mesh = mesh
+    item.position = at
+    item.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+    item.material_override = _material(color, emission)
+    item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    rifle_root.add_child(item)
+
+func _capsule(part_name: String, at: Vector3, radius: float, height: float, color: Color, rotation: Vector3) -> void:
+    var item := MeshInstance3D.new()
+    item.name = part_name
+    var mesh := CapsuleMesh.new()
+    mesh.radius = radius
+    mesh.height = height
+    mesh.radial_segments = 12
+    mesh.rings = 4
+    item.mesh = mesh
+    item.position = at
+    item.rotation_degrees = rotation
+    item.material_override = _material(color)
+    item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    rifle_root.add_child(item)
 
 func _process(delta: float) -> void:
     if rifle_root == null:
         return
-    # Update idle sway at 30 Hz; rendering and touch input remain independent.
-    bob_clock += delta
-    if bob_clock < 1.0 / 30.0:
+    sway_clock += delta
+    if sway_clock < 1.0 / 30.0:
         return
-    bob_clock = fmod(bob_clock, 1.0 / 30.0)
-    rifle_root.position.y = -0.22 + sin(Time.get_ticks_msec() * 0.0018) * 0.016
+    sway_clock = fmod(sway_clock, 1.0 / 30.0)
+    rifle_root.position.y = -0.60 + sin(Time.get_ticks_msec() * 0.0018) * 0.012
 
 func play_recoil() -> void:
     if rifle_root == null:
         return
     var tween := create_tween()
-    tween.tween_property(rifle_root, "position:x", -0.04, 0.045)
-    tween.tween_property(rifle_root, "position:x", 0.10, 0.12)
-    tween.parallel().tween_property(rifle_root, "rotation_degrees:x", -13.0, 0.045)
-    tween.tween_property(rifle_root, "rotation_degrees:x", -8.0, 0.12)
+    tween.tween_property(rifle_root, "position:z", -0.40, 0.045)
+    tween.tween_property(rifle_root, "position:z", -0.62, 0.13)
+    tween.parallel().tween_property(rifle_root, "rotation_degrees:x", -8.0, 0.045)
+    tween.tween_property(rifle_root, "rotation_degrees:x", -4.0, 0.13)
