@@ -3,6 +3,8 @@ extends Control
 const CameraFeedScript = preload("res://scripts/camera_feed.gd")
 const NetworkBattleScript = preload("res://scripts/network_battle.gd")
 const WeaponViewScript = preload("res://scripts/weapon_view.gd")
+const FIRE_SOUND_STREAM = preload("res://sound/pistol-sound-effect_zejYI9w.mp3")
+const RELOAD_SOUND_STREAM = preload("res://sound/reload-gun-sound_CpHCnmK.mp3")
 
 var camera_view: TextureRect
 var crosshair_h: ColorRect
@@ -34,6 +36,12 @@ var recoil := 0.0
 var aim_offset := Vector2.ZERO
 var dragging_aim := false
 var last_aim_touch := Vector2.ZERO
+var zoom_button: Button
+var zoom_scope_panel: Panel
+var zoom_scope_plus: Label
+var zoom_enabled := false
+var fire_audio: AudioStreamPlayer
+var reload_audio: AudioStreamPlayer
 var startup_fallback: CanvasLayer
 var startup_status: Label
 var pending_optional_components := 0
@@ -46,6 +54,7 @@ func _ready() -> void:
         _set_startup_status("BUILDING GAME INTERFACE...")
 
     _build_interface()
+    _setup_audio()
 
     network = NetworkBattleScript.new()
     network.name = "NetworkBattle"
@@ -191,11 +200,91 @@ func _build_interface() -> void:
     heal_button.pressed.connect(_heal)
     add_child(heal_button)
 
-    custom_buttons = [fire_button, reload_button, heal_button]
+    zoom_button = _button("ZOOM x2", Vector2(-322, -166), Vector2(146, 58), true)
+    zoom_button.z_index = 25
+    zoom_button.pressed.connect(_toggle_zoom)
+    add_child(zoom_button)
+
+    custom_buttons = [fire_button, reload_button, heal_button, zoom_button]
     _build_menu()
     _build_lan_panel()
     _build_custom_controls_ui()
+    _build_zoom_scope()
     _update_crosshair_position()
+
+func _setup_audio() -> void:
+    fire_audio = AudioStreamPlayer.new()
+    fire_audio.name = "FireSound"
+    fire_audio.stream = FIRE_SOUND_STREAM
+    fire_audio.volume_db = -4.0
+    add_child(fire_audio)
+
+    reload_audio = AudioStreamPlayer.new()
+    reload_audio.name = "ReloadSound"
+    reload_audio.stream = RELOAD_SOUND_STREAM
+    reload_audio.volume_db = -3.0
+    add_child(reload_audio)
+
+func _play_sound(player: AudioStreamPlayer) -> void:
+    if not is_instance_valid(player):
+        return
+    player.stop()
+    player.play()
+
+func _build_zoom_scope() -> void:
+    zoom_scope_panel = Panel.new()
+    zoom_scope_panel.name = "ZoomScope"
+    zoom_scope_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    zoom_scope_panel.offset_left = -142
+    zoom_scope_panel.offset_top = -142
+    zoom_scope_panel.offset_right = 142
+    zoom_scope_panel.offset_bottom = 142
+    zoom_scope_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    zoom_scope_panel.z_index = 70
+
+    var scope_style := StyleBoxFlat.new()
+    scope_style.bg_color = Color(0.0, 0.0, 0.0, 0.78)
+    scope_style.border_color = Color("d9fbff")
+    scope_style.set_border_width_all(4)
+    scope_style.set_corner_radius_all(5)
+    scope_style.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
+    scope_style.shadow_size = 12
+    zoom_scope_panel.add_theme_stylebox_override("panel", scope_style)
+    add_child(zoom_scope_panel)
+
+    zoom_scope_plus = Label.new()
+    zoom_scope_plus.text = "+"
+    zoom_scope_plus.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    zoom_scope_plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    zoom_scope_plus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    zoom_scope_plus.add_theme_font_size_override("font_size", 76)
+    zoom_scope_plus.add_theme_color_override("font_color", Color("ffffff"))
+    zoom_scope_plus.add_theme_color_override("font_shadow_color", Color("000000"))
+    zoom_scope_plus.add_theme_constant_override("shadow_offset_x", 2)
+    zoom_scope_plus.add_theme_constant_override("shadow_offset_y", 2)
+    zoom_scope_plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    zoom_scope_panel.add_child(zoom_scope_plus)
+
+    zoom_scope_panel.visible = false
+
+func _toggle_zoom() -> void:
+    zoom_enabled = not zoom_enabled
+    _update_zoom_state()
+
+func _update_zoom_state() -> void:
+    if is_instance_valid(camera_view):
+        camera_view.pivot_offset = camera_view.size * 0.5
+        var magnification := 1.7 if zoom_enabled else 1.0
+        camera_view.scale = Vector2(magnification, magnification)
+
+    if is_instance_valid(zoom_scope_panel):
+        zoom_scope_panel.visible = zoom_enabled
+    if is_instance_valid(crosshair_h):
+        crosshair_h.visible = not zoom_enabled
+    if is_instance_valid(crosshair_v):
+        crosshair_v.visible = not zoom_enabled
+    if is_instance_valid(zoom_button):
+        zoom_button.text = "ZOOM ON" if zoom_enabled else "ZOOM x2"
 
 func _build_menu() -> void:
     menu_button = _button("MENU", Vector2.ZERO, Vector2(124, 46))
@@ -386,6 +475,7 @@ func _load_custom_layout() -> void:
     if config.load("user://custom_controls.cfg") != OK:
         return
     var buttons := {"fire": fire_button, "reload": reload_button, "heal": heal_button}
+    buttons["zoom"] = zoom_button
     for key in buttons:
         var control: Control = buttons[key]
         control.offset_left = float(config.get_value(key, "left", control.offset_left))
@@ -396,6 +486,7 @@ func _load_custom_layout() -> void:
 func _save_custom_layout() -> void:
     var config := ConfigFile.new()
     var buttons := {"fire": fire_button, "reload": reload_button, "heal": heal_button}
+    buttons["zoom"] = zoom_button
     for key in buttons:
         var control: Control = buttons[key]
         config.set_value(key, "left", control.offset_left)
@@ -504,12 +595,18 @@ func _fire() -> void:
         return
     fire_cooldown = 0.12
     recoil = minf(recoil + 1.0, 3.0)
+    _play_sound(fire_audio)
     if is_instance_valid(weapon_view):
         weapon_view.call("play_recoil")
 
 func _reload() -> void:
-    if is_instance_valid(network):
-        network.call("request_reload")
+    if not is_instance_valid(network):
+        return
+    var accepted: bool = bool(network.call("request_reload"))
+    if accepted:
+        _play_sound(reload_audio)
+        if is_instance_valid(weapon_view):
+            weapon_view.call("play_reload")
 
 func _heal() -> void:
     if is_instance_valid(network):
@@ -553,6 +650,7 @@ func _on_medkit_updated(ready: bool, cooldown_seconds: float) -> void:
 func _notification(what: int) -> void:
     if what == NOTIFICATION_RESIZED:
         _update_crosshair_position()
+        _update_zoom_state()
     if what == NOTIFICATION_WM_GO_BACK_REQUEST:
         if network != null:
             network.call("leave_game")

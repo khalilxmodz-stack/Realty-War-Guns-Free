@@ -22,14 +22,14 @@
       "componentType": 5126,
       "count": 28306,
       "max": [
-        1.0,
-        1.0,
-        1.0
+        1,
+        1,
+        1
       ],
       "min": [
-        -1.0,
-        -1.0,
-        -1.0
+        -1,
+        -1,
+        -1
       ],
       "type": "VEC3"
     },
@@ -76,13 +76,13 @@
       "componentType": 5126,
       "count": 3940,
       "max": [
-        1.0,
-        1.0,
+        1,
+        1,
         0.9999942183494568
       ],
       "min": [
         -0.9999998807907104,
-        -1.0,
+        -1,
         -0.9999966621398926
       ],
       "type": "VEC3"
@@ -92,16 +92,16 @@
       "componentType": 5126,
       "count": 3940,
       "max": [
-        1.0,
-        1.0,
+        1,
+        1,
         0.99996417760849,
-        1.0
+        1
       ],
       "min": [
         -0.9999546408653259,
         -0.9998927712440491,
         -0.999994158744812,
-        1.0
+        1
       ],
       "type": "VEC4"
     },
@@ -150,14 +150,14 @@
       "componentType": 5126,
       "count": 831,
       "max": [
-        1.0,
-        1.0,
-        1.0
+        1,
+        1,
+        1
       ],
       "min": [
         -0.9963275194168091,
-        -1.0,
-        -1.0
+        -1,
+        -1
       ],
       "type": "VEC3"
     },
@@ -206,14 +206,14 @@
       "componentType": 5126,
       "count": 831,
       "max": [
-        1.0,
-        1.0,
-        1.0
+        1,
+        1,
+        1
       ],
       "min": [
         -0.9963275194168091,
-        -1.0,
-        -1.0
+        -1,
+        -1
       ],
       "type": "VEC3"
     },
@@ -262,7 +262,7 @@
       "componentType": 5126,
       "count": 150,
       "max": [
-        1.0,
+        1,
         0.3300212025642395,
         0.9914512634277344
       ],
@@ -375,7 +375,7 @@
       "count": 281,
       "max": [
         0.9858277440071106,
-        1.0,
+        1,
         0.9618763327598572
       ],
       "min": [
@@ -450,13 +450,13 @@
         0.9924260973930359,
         0.999851644039154,
         0.9991705417633057,
-        1.0
+        1
       ],
       "min": [
         -0.9989840984344482,
         -0.9999938607215881,
         -0.9979987740516663,
-        1.0
+        1
       ],
       "type": "VEC4"
     },
@@ -506,12 +506,12 @@
       "count": 46,
       "max": [
         0.9963358640670776,
-        1.0,
+        1,
         0.9716612100601196
       ],
       "min": [
         -0.9999998807907104,
-        -1.0,
+        -1,
         -0.9716612100601196
       ],
       "type": "VEC3"
@@ -589,49 +589,49 @@
   ],
   "images": [
     {
-      "uri": "textures/base_baseColor.png"
+      "uri": "texture/base_baseColor.png"
     },
     {
-      "uri": "textures/base_metallicRoughness.png"
+      "uri": "texture/base_metallicRoughness.png"
     },
     {
-      "uri": "textures/base_emissive.png"
+      "uri": "texture/base_emissive.png"
     },
     {
-      "uri": "textures/circle_baseColor.png"
+      "uri": "texture/circle_baseColor.png"
     },
     {
-      "uri": "textures/circle_normal.png"
+      "uri": "texture/circle_normal.png"
     },
     {
-      "uri": "textures/core0_baseColor.png"
+      "uri": "texture/core0_baseColor.png"
     },
     {
-      "uri": "textures/core1_baseColor.png"
+      "uri": "texture/core1_baseColor.png"
     },
     {
-      "uri": "textures/frontglass_baseColor.png"
+      "uri": "texture/frontglass_baseColor.png"
     },
     {
-      "uri": "textures/insidepipe_baseColor.png"
+      "uri": "texture/insidepipe_baseColor.png"
     },
     {
-      "uri": "textures/outsidepipe_baseColor.png"
+      "uri": "texture/outsidepipe_baseColor.png"
     },
     {
-      "uri": "textures/outsidepipe_normal.png"
+      "uri": "texture/outsidepipe_normal.png"
     },
     {
-      "uri": "textures/redlightrod_baseColor.png"
+      "uri": "texture/redlightrod_baseColor.png"
     }
   ],
   "materials": [
     {
       "doubleSided": true,
       "emissiveFactor": [
-        1.0,
-        1.0,
-        1.0
+        1,
+        1,
+        1
       ],
       "emissiveTexture": {
         "index": 2
@@ -652,7 +652,7 @@
       "name": "circle",
       "normalTexture": {
         "index": 4,
-        "scale": 0.0
+        "scale": 0
       },
       "pbrMetallicRoughness": {
         "baseColorTexture": {
@@ -687,9 +687,9 @@
       "name": "frontglass",
       "pbrMetallicRoughness": {
         "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
+          1,
+          1,
+          1,
           0.5
         ],
         "baseColorTexture": {
@@ -714,7 +714,7 @@
           0.3863840971,
           0.0031400254,
           0.0031400254,
-          1.0
+          1
         ],
         "roughnessFactor": 0.19999999999999996
       }
@@ -728,15 +728,15 @@
       },
       "pbrMetallicRoughness": {
         "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
+          1,
+          1,
+          1,
           0.5
         ],
         "baseColorTexture": {
           "index": 9
         },
-        "metallicFactor": 0.0,
+        "metallicFactor": 0,
         "roughnessFactor": 0.19999999999999996
       }
     },
@@ -896,22 +896,22 @@
         1
       ],
       "matrix": [
-        1.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
+        1,
+        0,
+        0,
+        0,
+        0,
         2.220446049250313e-16,
-        -1.0,
-        0.0,
-        0.0,
-        1.0,
+        -1,
+        0,
+        0,
+        1,
         2.220446049250313e-16,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0
+        0,
+        0,
+        0,
+        0,
+        1
       ],
       "name": "Sketchfab_model"
     },

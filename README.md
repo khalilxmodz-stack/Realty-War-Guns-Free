@@ -2,13 +2,16 @@
 
 Godot 4.7.2 Android camera-overlay first-person shooter prototype.
 
-## Current prototype (0.10.0)
+## Current prototype (0.10.2)
 
 - Android rear-camera feed through Godot CameraServer / CameraTexture, selecting a supported format nearest to 1280x720.
-- First-person 3D rifle view model aimed away from the camera along the depth axis, with low-poly 3D forearms and gloves.
+- First-person weapon uses the user's textured XM8 Fortune Star glTF model with the supplied base-color, metallic/roughness, emissive and normal maps; low-poly 3D forearms/gloves remain as supporting view-model arms.
+- glTF texture URIs are corrected to match the repository's `models/texture/` directory.
 - 3D view model uses a dedicated transparent SubViewport with mobile-friendly materials and disabled mesh shadows.
 - Health bar, enemy HP display, 30-round magazine, 120 reserve rounds, reload, and a +35 health medkit.
-- Custom touch controls mode: drag FIRE, RELOAD, and HEAL buttons to new positions; positions are saved in `user://custom_controls.cfg`.
+- FIRE and RELOAD play the supplied MP3 effects; reload also animates the weapon view-model.
+- Tap ZOOM x2 to magnify the rear-camera view and show a centered black translucent scope square with a white plus reticle. Tap again to return to normal view.
+- Custom touch controls mode: drag FIRE, RELOAD, HEAL, and ZOOM buttons to new positions; positions are saved in `user://custom_controls.cfg`.
 - LAN now uses Godot's ENet high-level multiplayer API over UDP, with reliable RPC messages for shots, reload requests, healing, and authoritative state updates.
 - One host and one joining client on port 47777. Host validates fire cooldown, ammo, reload state, medkit cooldown, and health before applying changes.
 - A button press currently represents a direct-hit event in this camera-overlay prototype; world-space hitboxes, player avatars, and aim-ray collision are not implemented yet.
@@ -17,10 +20,11 @@ Godot 4.7.2 Android camera-overlay first-person shooter prototype.
 ## Controls
 
 - Drag on the left side of the screen to move the aim reticle.
-- Tap FIRE to send a shot.
-- Tap RELOAD to refill the magazine from reserve.
+- Tap FIRE to send a shot and play the supplied firing sound.
+- Tap RELOAD to refill the magazine, play the reload sound, and animate the rifle.
+- Tap ZOOM x2 to turn on the camera magnifier and centered square reticle.
 - Tap HEAL +35 to restore health; a cooldown prevents repeated healing.
-- Open MENU → CUSTOM CONTROLS to reposition FIRE, RELOAD, and HEAL. Tap DONE to save.
+- Open MENU → CUSTOM CONTROLS to reposition FIRE, RELOAD, HEAL, and ZOOM. Tap DONE to save.
 - Open MENU → LAN MULTIPLAYER to host or join another phone on the same Wi-Fi network.
 
 ## LAN multiplayer
@@ -37,9 +41,13 @@ UDP port: `47777`. ENet provides reliable delivery for gameplay RPCs. The curren
 
 - The camera selects the supported feed format closest to 1280x720, preferring YUV 4:2:0 where available.
 - If a device does not expose 1280x720, the nearest supported camera format is selected.
-- The first-person model is low-poly and rendered in a 720x480 transparent SubViewport; unnecessary mesh shadows are disabled.
+- The imported XM8 model is rendered in a 720x480 transparent SubViewport; mesh shadows are disabled for the mobile view-model. The zoom button scales the camera feed to 1.7x and displays a centered scope overlay.
 - The application caps rendering at 60 FPS. Real camera FPS and thermal performance must be tested on a physical Android phone.
 
 ## Android build
 
 Godot 4.7.2 with Android export templates is required. Push to `main` or run the **Godot Android Build** workflow. The Android preset includes CAMERA and INTERNET permissions.
+
+## Asset credits
+
+The supplied XM8 Fortune Star glTF includes its original Sketchfab metadata identifying the model author and CC BY 4.0 license. Model credit: alx_flameniro, “A.V.A's Fortune Star Ss 15 Jackpot XM8 Sci-Fi” (https://sketchfab.com/3d-models/avas-fortune-star-ss-15-jackpot-xm8-sci-fi-a712b63c4a924c2c9806e93a03bdf3b8). The firing and reload MP3 effects are the audio files supplied in this repository under `sound/`.

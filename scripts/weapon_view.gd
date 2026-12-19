@@ -3,6 +3,7 @@ extends Control
 var weapon_viewport: SubViewport
 var rifle_root: Node3D
 var sway_clock := 0.0
+var imported_model_loaded := false
 
 func _ready() -> void:
     mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -57,6 +58,30 @@ func _build_first_person_weapon() -> void:
     _build_gloved_arms()
 
 func _build_rifle() -> void:
+    # Prefer the user's imported, fully textured XM8 glTF model.
+    var imported_scene := load("res://models/scene.gltf") as PackedScene
+    if imported_scene != null:
+        var model_instance := imported_scene.instantiate() as Node3D
+        if model_instance != null:
+            model_instance.name = "TexturedXM8FortuneStar"
+            model_instance.scale = Vector3.ONE * 0.065
+            # Turn the source model into a side-visible FPS view-model, angled slightly toward the aim point.
+            model_instance.rotation_degrees = Vector3(5.0, 105.0, 0.0)
+            model_instance.position = Vector3(0.02, 0.12, -0.08)
+            rifle_root.add_child(model_instance)
+
+            for mesh_node in model_instance.find_children("*", "MeshInstance3D", true, false):
+                var mesh_instance := mesh_node as MeshInstance3D
+                if mesh_instance != null:
+                    mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+            imported_model_loaded = true
+            return
+
+    push_warning("Could not load res://models/scene.gltf; using the low-poly fallback rifle.")
+    _build_fallback_rifle()
+
+func _build_fallback_rifle() -> void:
     # The weapon points away from the camera along -Z, as a first-person view model.
     _box("Upper receiver", Vector3(0.0, 0.02, -0.08), Vector3(0.48, 0.34, 1.20), Color("29343b"))
     _box("Lower receiver", Vector3(0.0, -0.22, 0.12), Vector3(0.43, 0.22, 0.72), Color("1b252c"))
@@ -179,3 +204,11 @@ func play_recoil() -> void:
     tween.tween_property(rifle_root, "position:z", -0.62, 0.13)
     tween.parallel().tween_property(rifle_root, "rotation_degrees:x", -8.0, 0.045)
     tween.tween_property(rifle_root, "rotation_degrees:x", -4.0, 0.13)
+
+func play_reload() -> void:
+    if rifle_root == null:
+        return
+    var tween := create_tween()
+    tween.tween_property(rifle_root, "rotation_degrees:z", 11.0, 0.18)
+    tween.tween_interval(0.32)
+    tween.tween_property(rifle_root, "rotation_degrees:z", 0.0, 0.22)
