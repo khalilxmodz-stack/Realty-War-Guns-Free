@@ -63,6 +63,9 @@ jobs:
             exit 1
           fi
 
+      - name: Validate body, head and miss hitbox behaviour
+        run: godot --headless --path . --script res://tests/combat_raycast_smoke.gd
+
       - name: Export signed Android APK
         run: |
           mkdir -p build

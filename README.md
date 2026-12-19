@@ -71,7 +71,7 @@ The prototype supports one host and one client on UDP port `47777`. It does not 
 
 ## Android build
 
-Use Godot **4.7.2** and the matching Android export templates. Every push to `main` starts the **Godot Android Build** workflow. It imports the project, performs a headless startup smoke test, exports a signed debug APK and uploads the `Realty-War-Guns-Free-Android` artifact.
+Use Godot **4.7.2** and the matching Android export templates. Every push to `main` starts the **Godot Android Build** workflow. It imports the project, performs a headless startup smoke test and a body/head/miss hitbox test, exports a signed debug APK and uploads the `Realty-War-Guns-Free-Android` artifact.
 
 The Android preset targets both `armeabi-v7a` and `arm64-v8a`. It requests Internet and network-state permissions for LAN play. Camera permission is disabled because the active gameplay scene uses a Godot 3D camera, not the phone's rear camera.
 
