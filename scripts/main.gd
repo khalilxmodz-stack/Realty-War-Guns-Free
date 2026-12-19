@@ -25,6 +25,12 @@ var network: Node
 var fire_button: Button
 var reload_button: Button
 var heal_button: Button
+var grenade_button: Button
+var move_pad: Panel
+var move_knob: Panel
+var move_touch_index := -1
+var grenade_feedback_label: Label
+var fire_held := false
 var custom_done_button: Button
 var custom_hint: Label
 var custom_settings_panel: PanelContainer
@@ -76,13 +82,17 @@ func _ready() -> void:
     network.health_updated.connect(_on_health_updated)
     network.ammo_updated.connect(_on_ammo_updated)
     network.medkit_updated.connect(_on_medkit_updated)
+    network.grenade_updated.connect(_on_grenade_updated)
     network.action_confirmed.connect(_on_network_action_confirmed)
+    network.grenade_launched.connect(_on_grenade_launched)
+    network.grenade_exploded.connect(_on_grenade_exploded)
 
     _load_custom_layout()
     _on_status_updated("LAN: OFFLINE")
     _on_health_updated(100, -1, false)
     _on_ammo_updated(30, 120, false, 0.0)
     _on_medkit_updated(false, 0.0)
+    _on_grenade_updated(true, 0.0)
 
     # Camera startup and 3D view-model construction must not block HUD creation.
     pending_optional_components = 2
@@ -201,7 +211,8 @@ func _build_interface() -> void:
 
     fire_button = _button("FIRE", Vector2(-164, -190), Vector2(142, 82), true)
     fire_button.z_index = 25
-    fire_button.pressed.connect(_fire)
+    fire_button.button_down.connect(_on_fire_button_down)
+    fire_button.button_up.connect(_on_fire_button_up)
     add_child(fire_button)
 
     reload_button = _button("RELOAD", Vector2(-164, -96), Vector2(142, 58), true)
@@ -219,7 +230,14 @@ func _build_interface() -> void:
     zoom_button.pressed.connect(_toggle_zoom)
     add_child(zoom_button)
 
-    custom_buttons = [fire_button, reload_button, heal_button, zoom_button]
+    grenade_button = _button("GRENADE", Vector2(-322, -246), Vector2(146, 58), true)
+    grenade_button.z_index = 25
+    grenade_button.pressed.connect(_throw_grenade)
+    add_child(grenade_button)
+
+    custom_buttons = [fire_button, reload_button, heal_button, zoom_button, grenade_button]
+    _build_movement_ui()
+    _build_grenade_feedback_ui()
     _build_menu()
     _build_lan_panel()
     _build_weapon_settings_panel()
@@ -232,6 +250,7 @@ func _setup_audio() -> void:
     fire_audio.name = "FireSound"
     fire_audio.stream = FIRE_SOUND_STREAM
     fire_audio.volume_db = -4.0
+    fire_audio.max_polyphony = 8
     add_child(fire_audio)
 
     reload_audio = AudioStreamPlayer.new()
@@ -243,7 +262,6 @@ func _setup_audio() -> void:
 func _play_sound(player: AudioStreamPlayer) -> void:
     if not is_instance_valid(player):
         return
-    player.stop()
     player.play()
 
 func _build_zoom_scope() -> void:
@@ -301,6 +319,164 @@ func _update_zoom_state() -> void:
         crosshair_v.visible = not zoom_enabled
     if is_instance_valid(zoom_button):
         zoom_button.text = "ZOOM ON" if zoom_enabled else "ZOOM x2"
+
+func _build_movement_ui() -> void:
+    move_pad = Panel.new()
+    move_pad.name = "MovementJoystick"
+    move_pad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+    move_pad.offset_left = 22
+    move_pad.offset_top = -190
+    move_pad.offset_right = 152
+    move_pad.offset_bottom = -60
+    move_pad.z_index = 26
+    move_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var pad_style := StyleBoxFlat.new()
+    pad_style.bg_color = Color(0.02, 0.06, 0.09, 0.32)
+    pad_style.border_color = Color(0.35, 0.92, 1.0, 0.65)
+    pad_style.set_border_width_all(2)
+    pad_style.set_corner_radius_all(65)
+    move_pad.add_theme_stylebox_override("panel", pad_style)
+    add_child(move_pad)
+
+    move_knob = Panel.new()
+    move_knob.name = "JoystickKnob"
+    move_knob.size = Vector2(48, 48)
+    move_knob.position = Vector2(41, 41)
+    move_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var knob_style := StyleBoxFlat.new()
+    knob_style.bg_color = Color(0.08, 0.75, 0.88, 0.72)
+    knob_style.border_color = Color("b4ffff")
+    knob_style.set_border_width_all(2)
+    knob_style.set_corner_radius_all(24)
+    move_knob.add_theme_stylebox_override("panel", knob_style)
+    move_pad.add_child(move_knob)
+
+    var move_label := _label("MOVE", 10, Color(0.86, 0.98, 1.0, 0.8))
+    move_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+    move_label.offset_top = -20
+    move_label.offset_bottom = -2
+    move_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    move_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    move_pad.add_child(move_label)
+
+func _build_grenade_feedback_ui() -> void:
+    grenade_feedback_label = _label("", 16, Color("ffe7ae"))
+    grenade_feedback_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+    grenade_feedback_label.offset_left = -180
+    grenade_feedback_label.offset_top = 58
+    grenade_feedback_label.offset_right = 180
+    grenade_feedback_label.offset_bottom = 88
+    grenade_feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    grenade_feedback_label.z_index = 80
+    grenade_feedback_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(grenade_feedback_label)
+
+func _on_fire_button_down() -> void:
+    if custom_mode or (is_instance_valid(menu_panel) and menu_panel.visible) or (is_instance_valid(lan_panel) and lan_panel.visible):
+        return
+    fire_held = true
+    fire_cooldown = 0.0
+    _fire()
+
+func _on_fire_button_up() -> void:
+    fire_held = false
+
+func _throw_grenade() -> void:
+    if not is_instance_valid(network):
+        return
+    var aim_bias := clampf(aim_offset.x / maxf(1.0, size.x * 0.5), -1.0, 1.0)
+    var accepted: bool = bool(network.call("request_grenade", aim_bias))
+    if not accepted and is_instance_valid(grenade_feedback_label):
+        grenade_feedback_label.text = "GRENADE RECHARGING"
+
+func _on_grenade_updated(ready: bool, cooldown_seconds: float) -> void:
+    if not is_instance_valid(grenade_button):
+        return
+    grenade_button.disabled = not ready
+    grenade_button.text = "GRENADE" if ready else "GREN %.1fs" % cooldown_seconds
+
+func _update_movement_joystick(screen_position: Vector2) -> void:
+    if not is_instance_valid(move_pad) or not is_instance_valid(move_knob):
+        return
+    var pad_center := move_pad.global_position + move_pad.size * 0.5
+    var drag_offset := screen_position - pad_center
+    var radius := move_pad.size.x * 0.36
+    var clamped_offset := drag_offset.limit_length(radius)
+    move_knob.position = (move_pad.size - move_knob.size) * 0.5 + clamped_offset
+    if is_instance_valid(network):
+        network.call("request_move", clamped_offset / radius)
+
+func _reset_movement_joystick() -> void:
+    if is_instance_valid(move_knob) and is_instance_valid(move_pad):
+        move_knob.position = (move_pad.size - move_knob.size) * 0.5
+    if is_instance_valid(network):
+        network.call("request_move", Vector2.ZERO)
+
+func _on_grenade_launched(origin: Vector2, landing: Vector2, flight_seconds: float, is_local_thrower: bool) -> void:
+    var projectile := Panel.new()
+    projectile.name = "GrenadeProjectile"
+    projectile.size = Vector2(30, 30)
+    projectile.z_index = 75
+    projectile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var projectile_style := StyleBoxFlat.new()
+    projectile_style.bg_color = Color("42563b")
+    projectile_style.border_color = Color("d9efb4")
+    projectile_style.set_border_width_all(2)
+    projectile_style.set_corner_radius_all(15)
+    projectile.add_theme_stylebox_override("panel", projectile_style)
+    add_child(projectile)
+
+    var glyph := _label("G", 15, Color("ffffff"))
+    glyph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    projectile.add_child(glyph)
+
+    var start := Vector2(size.x * 0.76, size.y * 0.78) if is_local_thrower else Vector2(size.x * 0.5, size.y * 0.12)
+    var target := size * 0.5
+    if is_local_thrower:
+        target += aim_offset * 0.45
+    projectile.position = start
+
+    var peak := start.lerp(target, 0.5) + Vector2(0.0, -105.0)
+    var tween := create_tween()
+    tween.tween_property(projectile, "position", peak, flight_seconds * 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+    tween.tween_property(projectile, "position", target, flight_seconds * 0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+    tween.finished.connect(func():
+        if is_instance_valid(projectile):
+            projectile.queue_free()
+    )
+    if is_instance_valid(grenade_feedback_label):
+        grenade_feedback_label.text = "GRENADE IN AIR"
+        grenade_feedback_label.modulate.a = 1.0
+
+func _on_grenade_exploded(landing: Vector2, damage: int, enemy_hit: bool) -> void:
+    var flash := ColorRect.new()
+    flash.name = "GrenadeExplosionFlash"
+    flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    flash.color = Color(1.0, 0.48, 0.08, 0.22)
+    flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    flash.z_index = 79
+    add_child(flash)
+    var fade := create_tween()
+    fade.tween_property(flash, "color:a", 0.0, 0.28)
+    fade.finished.connect(func():
+        if is_instance_valid(flash):
+            flash.queue_free()
+    )
+
+    if is_instance_valid(grenade_feedback_label):
+        grenade_feedback_label.modulate.a = 1.0
+        grenade_feedback_label.text = ("GRENADE HIT  -%d HP" % damage) if enemy_hit else "GRENADE EXPLOSION"
+        var label_fade := create_tween()
+        label_fade.tween_interval(1.0)
+        label_fade.tween_property(grenade_feedback_label, "modulate:a", 0.0, 0.35)
+        label_fade.finished.connect(func():
+            if is_instance_valid(grenade_feedback_label):
+                grenade_feedback_label.text = ""
+                grenade_feedback_label.modulate.a = 1.0
+        )
 
 func _build_menu() -> void:
     menu_button = _button("MENU", Vector2.ZERO, Vector2(124, 46))
@@ -656,12 +832,14 @@ func _panel_style() -> StyleBoxFlat:
     return style
 
 func _toggle_menu() -> void:
+    fire_held = false
     menu_panel.visible = not menu_panel.visible
     if menu_panel.visible:
         lan_panel.visible = false
         weapon_settings_panel.visible = false
 
 func _open_lan_panel() -> void:
+    fire_held = false
     menu_panel.visible = false
     weapon_settings_panel.visible = false
     lan_panel.visible = true
@@ -689,39 +867,51 @@ func _finish_custom_controls() -> void:
     menu_button.visible = true
 
 func _input(event: InputEvent) -> void:
-    if not custom_mode:
+    if custom_mode:
+        if event is InputEventScreenTouch:
+            if event.pressed:
+                for control in custom_buttons:
+                    if control.get_global_rect().has_point(event.position):
+                        dragged_control = control
+                        selected_custom_button = control as Button
+                        _sync_custom_editor()
+                        last_custom_touch = event.position
+                        get_viewport().set_input_as_handled()
+                        return
+            elif dragged_control != null:
+                dragged_control = null
+                _save_custom_layout()
+                get_viewport().set_input_as_handled()
+
+        elif event is InputEventScreenDrag and dragged_control != null:
+            var screen_drag := event as InputEventScreenDrag
+            var drag_delta: Vector2 = screen_drag.position - last_custom_touch
+            last_custom_touch = screen_drag.position
+            dragged_control.offset_left += drag_delta.x
+            dragged_control.offset_right += drag_delta.x
+            dragged_control.offset_top += drag_delta.y
+            dragged_control.offset_bottom += drag_delta.y
+            get_viewport().set_input_as_handled()
         return
 
     if event is InputEventScreenTouch:
-        if event.pressed:
-            for control in custom_buttons:
-                if control.get_global_rect().has_point(event.position):
-                    dragged_control = control
-                    selected_custom_button = control as Button
-                    _sync_custom_editor()
-                    last_custom_touch = event.position
-                    get_viewport().set_input_as_handled()
-                    return
-        elif dragged_control != null:
-            dragged_control = null
-            _save_custom_layout()
+        if event.pressed and is_instance_valid(move_pad) and move_pad.get_global_rect().has_point(event.position):
+            move_touch_index = event.index
+            _update_movement_joystick(event.position)
             get_viewport().set_input_as_handled()
-
-    elif event is InputEventScreenDrag and dragged_control != null:
-        var screen_drag := event as InputEventScreenDrag
-        var drag_delta: Vector2 = screen_drag.position - last_custom_touch
-        last_custom_touch = screen_drag.position
-        dragged_control.offset_left += drag_delta.x
-        dragged_control.offset_right += drag_delta.x
-        dragged_control.offset_top += drag_delta.y
-        dragged_control.offset_bottom += drag_delta.y
+        elif not event.pressed and move_touch_index == event.index:
+            move_touch_index = -1
+            _reset_movement_joystick()
+            get_viewport().set_input_as_handled()
+    elif event is InputEventScreenDrag and event.index == move_touch_index:
+        _update_movement_joystick(event.position)
         get_viewport().set_input_as_handled()
 
 func _load_custom_layout() -> void:
     var config := ConfigFile.new()
     if config.load("user://custom_controls.cfg") != OK:
         return
-    var buttons := {"fire": fire_button, "reload": reload_button, "heal": heal_button}
+    var buttons := {"fire": fire_button, "reload": reload_button, "heal": heal_button, "grenade": grenade_button}
     buttons["zoom"] = zoom_button
     for key in buttons:
         var control := buttons[key] as Button
@@ -736,7 +926,7 @@ func _load_custom_layout() -> void:
 
 func _save_custom_layout() -> void:
     var config := ConfigFile.new()
-    var buttons := {"fire": fire_button, "reload": reload_button, "heal": heal_button}
+    var buttons := {"fire": fire_button, "reload": reload_button, "heal": heal_button, "grenade": grenade_button}
     buttons["zoom"] = zoom_button
     for key in buttons:
         var control := buttons[key] as Button
@@ -881,6 +1071,10 @@ func _button(caption: String, at: Vector2, dimensions: Vector2, bottom_right := 
 func _process(delta: float) -> void:
     if fire_cooldown > 0.0:
         fire_cooldown = maxf(0.0, fire_cooldown - delta)
+    if custom_mode or (is_instance_valid(menu_panel) and menu_panel.visible) or (is_instance_valid(lan_panel) and lan_panel.visible) or (is_instance_valid(weapon_settings_panel) and weapon_settings_panel.visible):
+        fire_held = false
+    elif fire_held and fire_cooldown <= 0.0:
+        _fire()
 
     if recoil > 0.0:
         recoil = move_toward(recoil, 0.0, delta * 5.0)
@@ -923,7 +1117,7 @@ func _fire() -> void:
     var accepted: bool = bool(network.call("request_fire"))
     if not accepted:
         return
-    fire_cooldown = 0.18
+    fire_cooldown = 0.115
     recoil = minf(recoil + 1.0, 3.0)
     if is_instance_valid(weapon_view):
         weapon_view.call("play_recoil")
@@ -990,6 +1184,9 @@ func _notification(what: int) -> void:
         _update_crosshair_position()
         _update_zoom_state()
     if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+        fire_held = false
+        move_touch_index = -1
+        _reset_movement_joystick()
         if network != null:
             network.call("leave_game")
         if is_instance_valid(lan_panel):

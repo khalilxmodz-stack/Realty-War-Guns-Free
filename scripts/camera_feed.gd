@@ -13,7 +13,10 @@ var diagnostic_lines := PackedStringArray()
 
 const LOG_PATH := "user://camera_diagnostic.log"
 const CAMERA_PERMISSION := "android.permission.CAMERA"
-const TARGET_CAMERA_AREA := 1280 * 720
+const TARGET_CAMERA_WIDTH := 1920
+const TARGET_CAMERA_HEIGHT := 1080
+const TARGET_CAMERA_AREA := TARGET_CAMERA_WIDTH * TARGET_CAMERA_HEIGHT
+const TARGET_CAMERA_ASPECT := float(TARGET_CAMERA_WIDTH) / float(TARGET_CAMERA_HEIGHT)
 
 const YCBCR_PACKED_SHADER := """
 shader_type canvas_item;
@@ -188,7 +191,7 @@ func _select_camera_format(feed: CameraFeed) -> bool:
 
     var best_index := -1
     var best_priority := -1
-    var best_area_delta := 2147483647
+    var best_format_score := 1.0e30
     var best_name := ""
     var best_width := 0
     var best_height := 0
@@ -204,21 +207,25 @@ func _select_camera_format(feed: CameraFeed) -> bool:
         if width <= 0 or height <= 0:
             continue
 
-        # Prefer Android's efficient YUV stream, then direct RGB formats.
-        var priority := 0
+        # Aim for true 16:9 1080p when offered. Prefer YUV only as a small
+        # tie-breaker so 1080p RGB beats a lower-resolution YUV mode.
+        var format_penalty := 0.0
         match format_name:
             "YUV_420_888":
-                priority = 3
+                format_penalty = 0.0
             "RGBA_8888":
-                priority = 2
+                format_penalty = 0.04
             "RGB_888":
-                priority = 1
+                format_penalty = 0.08
+            _:
+                format_penalty = 0.20
 
-        var area_delta := absi(width * height - TARGET_CAMERA_AREA)
-        if priority > best_priority or (priority == best_priority and area_delta < best_area_delta):
+        var area_error := absf(float(width * height - TARGET_CAMERA_AREA)) / float(TARGET_CAMERA_AREA)
+        var aspect_error := absf(float(width) / float(height) - TARGET_CAMERA_ASPECT)
+        var format_score := area_error + aspect_error * 1.5 + format_penalty
+        if format_score < best_format_score:
             best_index = index
-            best_priority = priority
-            best_area_delta = area_delta
+            best_format_score = format_score
             best_name = format_name
             best_width = width
             best_height = height
@@ -234,7 +241,7 @@ func _select_camera_format(feed: CameraFeed) -> bool:
     selected_format_name = best_name
     selected_width = best_width
     selected_height = best_height
-    _log("Selected camera format index=%d name=%s size=%dx%d" %
+    _log("Selected camera format index=%d name=%s size=%dx%d target=1920x1080" %
         [best_index, selected_format_name, selected_width, selected_height])
     return true
 
