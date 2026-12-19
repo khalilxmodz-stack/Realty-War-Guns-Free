@@ -5,10 +5,16 @@ var camera_texture: CameraTexture
 var chroma_texture: CameraTexture
 var status_label: Label
 var startup_finished := false
+var first_frame_received := false
+var last_configured_datatype := -1
+var selected_format_name := ""
+var selected_width := 0
+var selected_height := 0
 var diagnostic_lines := PackedStringArray()
-const LOG_PATH := "user://camera_diagnostic.log"
 
+const LOG_PATH := "user://camera_diagnostic.log"
 const CAMERA_PERMISSION := "android.permission.CAMERA"
+const TARGET_CAMERA_AREA := 1280 * 720
 
 const YCBCR_PACKED_SHADER := """
 shader_type canvas_item;
@@ -50,7 +56,6 @@ func _ready() -> void:
     _log("Timestamp: " + Time.get_datetime_string_from_system(true))
     _log("Godot: " + str(Engine.get_version_info()))
     _log("OS: " + OS.get_name() + " | Model: " + OS.get_model_name() + " | Version: " + OS.get_version())
-    _log("Feature tags: " + str(OS.get_name()))
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -73,6 +78,7 @@ func _ready() -> void:
 func _initialize_camera() -> void:
     _log("Camera initialization started")
     _log("Android feature: " + str(OS.has_feature("android")))
+
     if OS.has_feature("android"):
         _set_status("CAMERA: requesting permission...")
         _log("Permissions before request: " + str(OS.get_granted_permissions()))
@@ -90,6 +96,7 @@ func _initialize_camera() -> void:
         if not OS.get_granted_permissions().has(CAMERA_PERMISSION):
             _log_error("CAMERA PERMISSION NOT GRANTED")
             _set_status("CAMERA ERROR: permission not granted")
+            startup_finished = true
             return
         _log("Camera permission granted")
 
@@ -105,13 +112,13 @@ func _initialize_camera() -> void:
         _log("Discovery attempt " + str(attempt + 1) + "; feeds=" + str(CameraServer.feeds().size()))
         if _try_start_camera():
             startup_finished = true
-            _log("Camera feed startup returned SUCCESS")
+            _log("Camera feed activation succeeded; waiting for first frame")
             return
         await get_tree().create_timer(0.5).timeout
 
     startup_finished = true
-    _log_error("Camera discovery timed out after 40 attempts")
-    _set_status("CAMERA ERROR: Android returned no camera feed")
+    _log_error("Camera discovery timed out or no usable camera format was found")
+    _set_status("CAMERA ERROR: no usable camera feed")
 
 func _on_camera_feeds_updated() -> void:
     if active_feed == null and not startup_finished:
@@ -130,85 +137,186 @@ func _try_start_camera() -> bool:
             selected_feed = feed
             break
 
-    # Some Android camera providers report an unspecified camera position.
-    # If no rear-facing flag is supplied, use the first available feed.
+    # Some devices do not report a facing direction. Use the first feed as a fallback.
     if selected_feed == null:
         selected_feed = feeds[0]
 
     if selected_feed == null:
         return false
 
+    if active_feed != null and active_feed != selected_feed:
+        _release_active_feed()
+
     active_feed = selected_feed
-    var feed_type: int = active_feed.get_datatype()
-    var feed_name: String = active_feed.get_name()
-    var feed_position: int = active_feed.get_position()
-    _log("SELECTED FEED name=" + feed_name + " id=" + str(active_feed.get_id()) +
-        " position=" + str(feed_position) + " datatype=" + str(feed_type) +
-        " formats=" + str(active_feed.get_formats()))
-    _log("FEED_EXTERNAL numeric check (4): " + str(feed_type == 4))
+    _log("Selected camera: " + active_feed.get_name() +
+        " id=" + str(active_feed.get_id()) +
+        " position=" + str(active_feed.get_position()) +
+        " datatype(before first frame)=" + str(active_feed.get_datatype()))
 
-    if feed_type == 4:
-        _log_error("FEED_EXTERNAL detected (datatype=4); requires native external texture integration")
-        _set_status("CAMERA ERROR: FEED_EXTERNAL (native Android bridge required)")
-        push_error("Camera feed '%s' returned FEED_EXTERNAL. A normal CameraTexture/TextureRect path cannot convert this external stream." % feed_name)
+    # Godot's Android CameraFeed starts with selected_format = -1.
+    # A format MUST be selected before set_active(true), otherwise the native
+    # Android Camera2 backend refuses to open the camera.
+    if not _select_camera_format(active_feed):
+        _set_status("CAMERA ERROR: failed to select camera format")
         return false
 
-    if feed_type == CameraFeed.FEED_NOIMAGE:
-        _log_error("FEED_NOIMAGE detected")
-        _set_status("CAMERA ERROR: feed has no image")
-        return false
+    if not active_feed.format_changed.is_connected(_on_camera_format_changed):
+        active_feed.format_changed.connect(_on_camera_format_changed)
+    if not active_feed.frame_changed.is_connected(_on_camera_frame_changed):
+        active_feed.frame_changed.connect(_on_camera_frame_changed)
 
     _log("Activating selected camera feed")
     active_feed.set_active(true)
     _log("Feed active state after set_active: " + str(active_feed.is_active()))
 
-    camera_texture = CameraTexture.new()
-    camera_texture.camera_feed_id = active_feed.get_id()
-
-    _log("Configuring texture for datatype=" + str(feed_type))
-    if active_feed.get_datatype() == CameraFeed.FEED_YCBCR_SEP:
-        _log("Texture branch: FEED_YCBCR_SEP")
-        camera_texture.which_feed = CameraServer.FEED_Y_IMAGE
-        chroma_texture = CameraTexture.new()
-        chroma_texture.camera_feed_id = active_feed.get_id()
-        chroma_texture.which_feed = CameraServer.FEED_CBCR_IMAGE
-
-        var camera_shader := Shader.new()
-        camera_shader.code = YCBCR_SEPARATE_SHADER
-        var camera_material := ShaderMaterial.new()
-        camera_material.shader = camera_shader
-        camera_material.set_shader_parameter("chroma_texture", chroma_texture)
-        material = camera_material
-    elif active_feed.get_datatype() == CameraFeed.FEED_YCBCR:
-        _log("Texture branch: FEED_YCBCR")
-        camera_texture.which_feed = CameraServer.FEED_YCBCR_IMAGE
-        var packed_shader := Shader.new()
-        packed_shader.code = YCBCR_PACKED_SHADER
-        var packed_material := ShaderMaterial.new()
-        packed_material.shader = packed_shader
-        material = packed_material
-    elif feed_type == CameraFeed.FEED_RGB:
-        _log("Texture branch: FEED_RGB")
-        camera_texture.which_feed = CameraServer.FEED_RGBA_IMAGE
-        material = null
-    else:
-        _log_error("Unsupported feed datatype=" + str(feed_type))
-        _set_status("CAMERA ERROR: unsupported feed type %d" % feed_type)
-        push_error("Unsupported CameraFeed datatype: %d" % feed_type)
-        active_feed.set_active(false)
+    if not active_feed.is_active():
+        _log_error("CameraFeed.set_active(true) did not activate the feed")
+        _disconnect_feed_signals()
         active_feed = null
         return false
 
+    camera_texture = CameraTexture.new()
+    camera_texture.camera_feed_id = active_feed.get_id()
     camera_texture.camera_is_active = true
-    if chroma_texture != null:
-        chroma_texture.camera_is_active = true
     texture = camera_texture
-    _log("CameraTexture created; texture assigned; feed id=" + str(camera_texture.camera_feed_id))
-    _log("CameraTexture active=" + str(camera_texture.camera_is_active) +
-        " chroma active=" + str(chroma_texture.camera_is_active if chroma_texture != null else "N/A"))
 
-    _set_status("CAMERA: feed %d active" % active_feed.get_id())
+    last_configured_datatype = -1
+    _apply_current_feed_format()
+    _set_status("CAMERA: waiting for first frame...")
     return true
+
+func _select_camera_format(feed: CameraFeed) -> bool:
+    var available_formats: Array = feed.get_formats()
+    _log("Camera formats: " + str(available_formats))
+
+    # External feeds are supplied by another library and may not expose a
+    # selectable Camera2 output format. Built-in Android CameraFeed formats do.
+    if available_formats.is_empty():
+        if feed.get_datatype() == CameraFeed.FEED_EXTERNAL:
+            _log("External camera feed: no format selection required")
+            return true
+        _log_error("Camera feed has no available formats")
+        return false
+
+    var best_index := -1
+    var best_priority := -1
+    var best_area_delta := 2147483647
+    var best_name := ""
+    var best_width := 0
+    var best_height := 0
+
+    for index in range(available_formats.size()):
+        var format_info: Variant = available_formats[index]
+        if not (format_info is Dictionary):
+            continue
+
+        var format_name := str(format_info.get("format", ""))
+        var width := int(format_info.get("width", 0))
+        var height := int(format_info.get("height", 0))
+        if width <= 0 or height <= 0:
+            continue
+
+        # Prefer Android's efficient YUV stream, then direct RGB formats.
+        var priority := 0
+        match format_name:
+            "YUV_420_888":
+                priority = 3
+            "RGBA_8888":
+                priority = 2
+            "RGB_888":
+                priority = 1
+
+        var area_delta := absi(width * height - TARGET_CAMERA_AREA)
+        if priority > best_priority or (priority == best_priority and area_delta < best_area_delta):
+            best_index = index
+            best_priority = priority
+            best_area_delta = area_delta
+            best_name = format_name
+            best_width = width
+            best_height = height
+
+    if best_index < 0:
+        _log_error("Camera feed returned no valid width/height format entries")
+        return false
+
+    if not feed.set_format(best_index, {}):
+        _log_error("CameraFeed.set_format(%d) failed for %s" % [best_index, best_name])
+        return false
+
+    selected_format_name = best_name
+    selected_width = best_width
+    selected_height = best_height
+    _log("Selected camera format index=%d name=%s size=%dx%d" %
+        [best_index, selected_format_name, selected_width, selected_height])
+    return true
+
+func _apply_current_feed_format() -> void:
+    if active_feed == null or camera_texture == null:
+        return
+
+    var feed_type: int = active_feed.get_datatype()
+    if feed_type == last_configured_datatype:
+        return
+
+    last_configured_datatype = feed_type
+    _log("Camera feed datatype changed to " + str(feed_type))
+
+    match feed_type:
+        CameraFeed.FEED_NOIMAGE:
+            _set_status("CAMERA: waiting for image data...")
+            return
+
+        CameraFeed.FEED_RGB:
+            camera_texture.which_feed = CameraServer.FEED_RGBA_IMAGE
+            material = null
+
+        CameraFeed.FEED_YCBCR:
+            camera_texture.which_feed = CameraServer.FEED_YCBCR_IMAGE
+            var packed_shader := Shader.new()
+            packed_shader.code = YCBCR_PACKED_SHADER
+            var packed_material := ShaderMaterial.new()
+            packed_material.shader = packed_shader
+            material = packed_material
+
+        CameraFeed.FEED_YCBCR_SEP:
+            camera_texture.which_feed = CameraServer.FEED_Y_IMAGE
+            if chroma_texture == null:
+                chroma_texture = CameraTexture.new()
+                chroma_texture.camera_feed_id = active_feed.get_id()
+                chroma_texture.which_feed = CameraServer.FEED_CBCR_IMAGE
+                chroma_texture.camera_is_active = true
+
+            var separate_shader := Shader.new()
+            separate_shader.code = YCBCR_SEPARATE_SHADER
+            var separate_material := ShaderMaterial.new()
+            separate_material.shader = separate_shader
+            separate_material.set_shader_parameter("chroma_texture", chroma_texture)
+            material = separate_material
+
+        CameraFeed.FEED_EXTERNAL:
+            # External feeds are already delivered as a renderable external texture.
+            camera_texture.which_feed = CameraServer.FEED_RGBA_IMAGE
+            material = null
+
+        _:
+            _log_error("Unsupported camera feed datatype: " + str(feed_type))
+            _set_status("CAMERA ERROR: unsupported feed type")
+
+    texture = camera_texture
+
+func _on_camera_format_changed() -> void:
+    _apply_current_feed_format()
+
+func _on_camera_frame_changed() -> void:
+    if active_feed == null:
+        return
+
+    _apply_current_feed_format()
+    if not first_frame_received:
+        first_frame_received = true
+        _log("First camera frame received; selected=" + selected_format_name +
+            " size=" + str(selected_width) + "x" + str(selected_height))
+        _set_status("CAMERA: LIVE %dx%d" % [selected_width, selected_height])
 
 func _set_status(message: String) -> void:
     _log("STATUS: " + message)
@@ -239,13 +347,33 @@ func get_diagnostic_log() -> String:
 func get_diagnostic_log_path() -> String:
     return ProjectSettings.globalize_path(LOG_PATH)
 
-func _exit_tree() -> void:
+func _disconnect_feed_signals() -> void:
+    if active_feed == null:
+        return
+    if active_feed.format_changed.is_connected(_on_camera_format_changed):
+        active_feed.format_changed.disconnect(_on_camera_format_changed)
+    if active_feed.frame_changed.is_connected(_on_camera_frame_changed):
+        active_feed.frame_changed.disconnect(_on_camera_frame_changed)
+
+func _release_active_feed() -> void:
+    _disconnect_feed_signals()
     if camera_texture != null:
         camera_texture.camera_is_active = false
+        camera_texture = null
     if chroma_texture != null:
         chroma_texture.camera_is_active = false
+        chroma_texture = null
     if active_feed != null:
-        active_feed.set_active(false)
+        if active_feed.is_active():
+            active_feed.set_active(false)
+        active_feed = null
+    texture = null
+    material = null
+    last_configured_datatype = -1
+    first_frame_received = false
+
+func _exit_tree() -> void:
+    _release_active_feed()
     if CameraServer.camera_feeds_updated.is_connected(_on_camera_feeds_updated):
         CameraServer.camera_feeds_updated.disconnect(_on_camera_feeds_updated)
     CameraServer.monitoring_feeds = false
