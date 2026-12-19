@@ -372,12 +372,13 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
 
     elif event is InputEventScreenDrag and dragged_control != null:
-        var delta := event.position - last_custom_touch
-        last_custom_touch = event.position
-        dragged_control.offset_left += delta.x
-        dragged_control.offset_right += delta.x
-        dragged_control.offset_top += delta.y
-        dragged_control.offset_bottom += delta.y
+        var screen_drag := event as InputEventScreenDrag
+        var drag_delta: Vector2 = screen_drag.position - last_custom_touch
+        last_custom_touch = screen_drag.position
+        dragged_control.offset_left += drag_delta.x
+        dragged_control.offset_right += drag_delta.x
+        dragged_control.offset_top += drag_delta.y
+        dragged_control.offset_bottom += drag_delta.y
         get_viewport().set_input_as_handled()
 
 func _load_custom_layout() -> void:
