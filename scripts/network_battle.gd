@@ -11,8 +11,10 @@ signal grenade_exploded(landing: Vector2, damage: int, enemy_hit: bool)
 
 const PORT := 47777
 const MAX_CLIENTS := 1
-const ENET_CHANNELS := 3
-const STATE_CHANNEL := 1
+# Leave max_channels at Godot's default (0): in Godot 4.7.2 an explicit
+# positive create_server channel count can be passed into ENet's bandwidth slot.
+# Default channel 0 separates reliable, unreliable and unreliable_ordered streams.
+const ENET_CHANNELS := 0
 const MOVE_CHANNEL := 2
 const MAX_HP := 100
 const MAGAZINE_SIZE := 30
@@ -47,6 +49,8 @@ var connect_started_ms := 0
 var last_state_received_ms := 0
 var move_send_clock := 0.0
 var move_input_dirty := false
+var move_sequence := 0
+var last_remote_move_sequence := 0
 var local_move_direction := Vector2.ZERO
 var host_move_direction := Vector2.ZERO
 var remote_move_direction := Vector2.ZERO
@@ -231,7 +235,8 @@ func _process(delta: float) -> void:
         client_position = _clamp_arena_position(client_position + local_move_direction * PLAYER_MOVE_SPEED * delta)
         move_send_clock += delta
         if move_input_dirty or (local_move_direction.length_squared() > 0.001 and move_send_clock >= MOVE_KEEPALIVE_INTERVAL):
-            _rpc_submit_move_input.rpc_id(1, local_move_direction)
+            move_sequence += 1
+            _rpc_submit_move_input.rpc_id(1, move_sequence, local_move_direction)
             move_input_dirty = false
             move_send_clock = 0.0
     else:
@@ -262,6 +267,8 @@ func _reset_transport() -> void:
     last_state_received_ms = 0
     move_send_clock = 0.0
     move_input_dirty = false
+    move_sequence = 0
+    last_remote_move_sequence = 0
     local_move_direction = Vector2.ZERO
     host_move_direction = Vector2.ZERO
     remote_move_direction = Vector2.ZERO
@@ -358,13 +365,14 @@ func _rpc_request_snapshot() -> void:
     if sender == client_peer_id and connected:
         _send_state_snapshot()
 
-@rpc("any_peer", "call_remote", "unreliable_ordered", 2)
-func _rpc_submit_move_input(direction: Vector2) -> void:
+@rpc("any_peer", "call_remote", "unreliable", 0)
+func _rpc_submit_move_input(sequence: int, direction: Vector2) -> void:
     if not hosting or not connected:
         return
     var sender := multiplayer.get_remote_sender_id()
-    if sender != client_peer_id:
+    if sender != client_peer_id or sequence <= last_remote_move_sequence:
         return
+    last_remote_move_sequence = sequence
     remote_move_direction = direction.limit_length(1.0)
 
 @rpc("any_peer", "call_remote", "reliable", 0)
@@ -388,7 +396,7 @@ func _rpc_action_result(request_id: int, action: String, accepted: bool) -> void
         return
     action_confirmed.emit(action, accepted)
 
-@rpc("authority", "call_remote", "unreliable_ordered", 1)
+@rpc("authority", "call_remote", "unreliable_ordered", 0)
 func _rpc_receive_state(snapshot: PackedInt32Array) -> void:
     if hosting or snapshot.size() != 17:
         return
