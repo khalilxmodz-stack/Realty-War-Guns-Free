@@ -19,7 +19,7 @@ func _run_ar_tests() -> void:
     root.add_child(world)
     await process_frame
 
-    var environment_node := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
+    var environment_node := world.get("world_environment") as WorldEnvironment
     if environment_node == null or environment_node.environment == null:
         push_error("WorldEnvironment was not created.")
         quit(1)
