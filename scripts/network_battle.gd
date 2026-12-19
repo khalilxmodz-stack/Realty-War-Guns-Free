@@ -289,7 +289,7 @@ func _rpc_action_result(request_id: int, action: String, accepted: bool) -> void
         return
     action_confirmed.emit(action, accepted)
 
-@rpc("authority", "call_remote", "unreliable_ordered", STATE_CHANNEL)
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
 func _rpc_receive_state(snapshot: PackedInt32Array) -> void:
     if hosting or snapshot.size() != 11:
         return
@@ -297,7 +297,10 @@ func _rpc_receive_state(snapshot: PackedInt32Array) -> void:
     if incoming_sequence <= last_snapshot_sequence:
         return
     last_snapshot_sequence = incoming_sequence
+    var first_state_packet := last_state_received_ms == 0
     last_state_received_ms = Time.get_ticks_msec()
+    if first_state_packet:
+        _set_status("LAN: CONNECTED")
 
     host_hp = clampi(snapshot[1], 0, MAX_HP)
     client_hp = clampi(snapshot[2], 0, MAX_HP)

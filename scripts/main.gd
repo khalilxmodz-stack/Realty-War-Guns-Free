@@ -317,7 +317,7 @@ func _build_menu() -> void:
     menu_panel.offset_left = -292
     menu_panel.offset_top = 68
     menu_panel.offset_right = -18
-    menu_panel.offset_bottom = 278
+    menu_panel.offset_bottom = 338
     menu_panel.add_theme_stylebox_override("panel", _panel_style())
     menu_panel.z_index = 100
     menu_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -406,9 +406,9 @@ func _build_weapon_settings_panel() -> void:
     weapon_settings_panel.name = "WeaponSettings"
     weapon_settings_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
     weapon_settings_panel.offset_left = -245
-    weapon_settings_panel.offset_top = -270
+    weapon_settings_panel.offset_top = -310
     weapon_settings_panel.offset_right = 245
-    weapon_settings_panel.offset_bottom = 270
+    weapon_settings_panel.offset_bottom = 310
     weapon_settings_panel.z_index = 130
     weapon_settings_panel.mouse_filter = Control.MOUSE_FILTER_STOP
     weapon_settings_panel.visible = false
@@ -423,7 +423,7 @@ func _build_weapon_settings_panel() -> void:
     content.add_child(_label("Adjust the rifle position, angle and size in real time.", 12, Color("c7dce5")))
 
     var scroll := ScrollContainer.new()
-    scroll.custom_minimum_size = Vector2(0, 385)
+    scroll.custom_minimum_size = Vector2(0, 430)
     scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     content.add_child(scroll)
 
@@ -658,14 +658,17 @@ func _toggle_menu() -> void:
     menu_panel.visible = not menu_panel.visible
     if menu_panel.visible:
         lan_panel.visible = false
+        weapon_settings_panel.visible = false
 
 func _open_lan_panel() -> void:
     menu_panel.visible = false
+    weapon_settings_panel.visible = false
     lan_panel.visible = true
 
 func _begin_custom_controls() -> void:
     menu_panel.visible = false
     lan_panel.visible = false
+    weapon_settings_panel.visible = false
     custom_mode = true
     menu_button.visible = false
     custom_done_button.visible = true
@@ -989,5 +992,7 @@ func _notification(what: int) -> void:
             lan_panel.visible = false
         if is_instance_valid(menu_panel):
             menu_panel.visible = false
+        if is_instance_valid(weapon_settings_panel):
+            weapon_settings_panel.visible = false
         if custom_mode:
             _finish_custom_controls()
