@@ -162,6 +162,8 @@ func _process(delta: float) -> void:
         state_clock += delta
         if connected and (changed or state_clock >= STATE_INTERVAL):
             state_clock = 0.0
+            # Update the host HUD and the remote peer on the same 20 Hz tick.
+            _emit_local_state()
             _send_state_snapshot()
         elif changed or state_clock >= STATE_INTERVAL:
             state_clock = 0.0
@@ -231,6 +233,7 @@ func _on_peer_connected(id: int) -> void:
     client_medkit_ready_ms = 0
     last_client_request_id = 0
     _set_status("LAN: PLAYER CONNECTED")
+    _emit_local_state()
     _send_state_snapshot()
 
 func _on_peer_disconnected(id: int) -> void:
