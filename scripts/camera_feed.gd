@@ -294,8 +294,9 @@ func _apply_current_feed_format() -> void:
             material = separate_material
 
         CameraFeed.FEED_EXTERNAL:
-            # External feeds are already delivered as a renderable external texture.
-            camera_texture.which_feed = CameraServer.FEED_RGBA_IMAGE
+            # CameraFeed.set_external() stores the native external texture in
+            # FEED_YCBCR_IMAGE. The external image is already RGB for display.
+            camera_texture.which_feed = CameraServer.FEED_YCBCR_IMAGE
             material = null
 
         _:
