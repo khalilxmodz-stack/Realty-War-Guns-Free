@@ -3,7 +3,6 @@ extends TextureRect
 var active_feed: CameraFeed
 var camera_texture: CameraTexture
 var chroma_texture: CameraTexture
-var status_label: Label
 var startup_finished := false
 var first_frame_received := false
 var last_configured_datatype := -1
@@ -14,7 +13,7 @@ var diagnostic_lines := PackedStringArray()
 
 const LOG_PATH := "user://camera_diagnostic.log"
 const CAMERA_PERMISSION := "android.permission.CAMERA"
-const TARGET_CAMERA_AREA := 1280 * 720
+const TARGET_CAMERA_AREA := 960 * 540
 
 const YCBCR_PACKED_SHADER := """
 shader_type canvas_item;
@@ -61,17 +60,6 @@ func _ready() -> void:
     stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-
-    status_label = Label.new()
-    status_label.text = "CAMERA: starting..."
-    status_label.position = Vector2(18, 160)
-    status_label.add_theme_font_size_override("font_size", 16)
-    status_label.add_theme_color_override("font_color", Color("ffffff"))
-    status_label.add_theme_color_override("font_shadow_color", Color("000000"))
-    status_label.add_theme_constant_override("shadow_offset_x", 2)
-    status_label.add_theme_constant_override("shadow_offset_y", 2)
-    status_label.z_index = 100
-    add_child(status_label)
 
     call_deferred("_initialize_camera")
 
@@ -320,9 +308,8 @@ func _on_camera_frame_changed() -> void:
         _set_status("CAMERA: LIVE %dx%d" % [selected_width, selected_height])
 
 func _set_status(message: String) -> void:
+    # Keep camera diagnostics in the private log, never draw startup/error text over gameplay.
     _log("STATUS: " + message)
-    if is_instance_valid(status_label):
-        status_label.text = message
 
 func _log(message: String) -> void:
     var line := "[" + Time.get_datetime_string_from_system(true) + "] " + message

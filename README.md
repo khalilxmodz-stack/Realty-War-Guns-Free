@@ -1,50 +1,54 @@
 # Realty War Guns Free
 
-Godot 4.7.2 mobile FPS / camera-overlay prototype. Android export is configured through GitHub Actions and does not require a Unity license.
+Godot 4.7.2 Android camera-overlay FPS prototype. Android APK export runs through GitHub Actions.
 
-## Current Godot prototype (0.8.0)
+## Current prototype (0.9.0)
 
 - Godot 4.7.2, GDScript, GL Compatibility renderer.
-- Portrait Android interface with rear-camera feed lookup through Godot CameraServer / CameraTexture.
-- Android camera formats are explicitly selected before opening the feed (required by the Android Camera2 backend).
-- Camera format changes are monitored; RGB, packed YCbCr, split Y/CbCr, and external feed types are routed to the correct texture path.
-- YCbCr frames are converted to RGB with a shader; the app waits for the first camera frame before reporting the camera as live.
-- Fictional energy rifle HUD, touch aim reticle, fire cooldown, 30-cell magazine, 120 reserve cells, and reload.
-- Wi-Fi LAN duel over UDP port 47777: one host and one joining client.
-- Host-authoritative prototype health (100 HP) and 10 damage per shot.
+- Immersive Android display and expandable canvas layout to fill wide and tall screen aspect ratios.
+- Rear-camera feed through Godot CameraServer / CameraTexture.
+- Explicit Android camera format selection before activation.
+- RGB, packed YCbCr, split Y/CbCr, and external camera texture paths.
+- Camera overlay uses a 960x540 target stream where supported; diagnostic camera status is kept out of the gameplay view.
+- First-person weapon is built from real 3D MeshInstance3D geometry and rendered in a transparent SubViewport; it is not a 2D sprite.
+- Reduced weapon viewport resolution, disabled weapon-part shadow casting, and visible-only SubViewport updates to reduce rendering work on mobile.
+- Top-right MENU with a LAN MULTIPLAYER entry. Host, Join, and Leave controls are inside that panel.
+- Touch aim reticle, fire cooldown, 30-cell magazine, 120 reserve cells, and reload.
+- Wi-Fi LAN duel over UDP port 47777: one host and one joining client; host-authoritative prototype health.
 - Camera frames stay on the local device; only small gameplay packets are sent over LAN.
+- COPY LOG button removed from the game interface. Diagnostic logs are still written privately to `user://camera_diagnostic.log` for troubleshooting.
 
 ## Open and run
 
 1. Install Godot 4.7.2 with Android export templates.
-2. Import this repository's `project.godot`.
-3. Run the main scene at `scenes/Main.tscn`.
+2. Import `project.godot`.
+3. Run `scenes/Main.tscn`.
 
 ## Android APK
 
-The repository contains `export_presets.cfg` and the workflow `.github/workflows/android-build.yml`. Push to `main` or manually run **Godot Android Build** in GitHub Actions. Download the APK from the workflow's Artifacts section.
+Push to `main` or manually run **Godot Android Build** in GitHub Actions. Download the APK from that workflow's Artifacts section. The workflow validates project import, exports a signed APK, and verifies its signature.
 
-No `UNITY_LICENSE` secret is used.
+## LAN multiplayer
 
-## LAN test
+1. Tap **MENU** in the top-right corner.
+2. Select **LAN MULTIPLAYER**.
+3. Connect both phones to the same Wi-Fi network.
+4. On the first phone, tap **HOST**.
+5. On the second phone, enter the first phone's local IPv4 address and tap **JOIN**.
+6. Tap **LEAVE** to disconnect.
 
-1. Connect both Android phones to the same Wi-Fi network.
-2. On the first phone, tap **HOST**.
-3. Find the first phone's local IPv4 address in Android Wi-Fi details.
-4. On the second phone, enter that IPv4 address and tap **JOIN**.
-5. Tap **FIRE** to send a prototype hit; tap **LEAVE** to disconnect.
-
-UDP port: `47777`. This prototype supports one host and one client. It uses direct-hit events rather than AR collision. UDP events do not yet have ACK/retry or duplicate suppression, so packets can be lost on weak Wi-Fi.
+UDP port: `47777`. This prototype supports one host and one client. It uses direct-hit events rather than AR collision and does not yet have packet acknowledgement/retry or duplicate suppression.
 
 ## Camera troubleshooting
 
-- Grant camera permission when Android asks. The exported Android preset includes the CAMERA permission.
-- Keep the camera permission enabled in Android App info. If permission is denied, Android will not provide a usable camera feed.
-- The app reads the available entries from `CameraFeed.get_formats()` and calls `CameraFeed.set_format()` before activating the feed. The Android backend starts with no selected format, so calling `set_active(true)` first can fail without opening the camera.
-- The app prefers a YUV 4:2:0 stream near 1280x720 to reduce camera conversion overhead. It then listens for `format_changed` and `frame_changed`; Android may deliver split Y and CbCr textures, which must be combined in a shader.
-- If the camera still fails on a particular device, tap **COPY LOG** and share `camera_diagnostic.log`. The log includes camera names, formats, permission state, activation status, and first-frame status.
-- Camera frames stay local and are never sent through the LAN connection.
+- Grant camera permission when Android asks and keep it enabled in Android App info.
+- The app reads `CameraFeed.get_formats()` and calls `CameraFeed.set_format()` before activating the camera.
+- It prefers an efficient YUV 4:2:0 format near 960x540 when the device provides one.
+- Camera startup messages and failure messages are no longer drawn over gameplay. Diagnostic details remain in `user://camera_diagnostic.log`.
+- Camera frames are never sent through the LAN connection.
 
-## Testing status
+## Performance notes
 
-GitHub Actions validates Godot project import and Android APK export. A successful cloud build does not replace physical-device testing: the camera permission prompt, rear-camera availability, image orientation, and first frame must still be verified on an Android phone.
+The game caps rendering at 60 FPS for more predictable mobile power and thermal behaviour. The camera feed target is lower than 720p when an appropriate device format exists. The weapon is rendered at a reduced SubViewport resolution, with mesh shadows disabled; the viewport updates only when visible.
+
+A successful cloud build does not replace physical-device testing. Actual camera FPS, screen fill, touch response, and thermal performance must still be checked on the target Android phone.
