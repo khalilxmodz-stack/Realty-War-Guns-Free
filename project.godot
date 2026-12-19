@@ -5,7 +5,7 @@ config_version=5
 config/name="Realty War Guns Free"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/description="Mobile camera FPS prototype with a fictional energy weapon and Wi-Fi LAN duel."
+config/description="Mobile 3D first-person shooter prototype with server-authoritative hitbox raycasts, MP5 weapon view and Wi-Fi LAN duel."
 
 [display]
 window/size/viewport_width=1280

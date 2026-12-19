@@ -1,12 +1,11 @@
 extends Control
 
-const CameraFeedScript = preload("res://scripts/camera_feed.gd")
 const NetworkBattleScript = preload("res://scripts/network_battle.gd")
+const CombatWorldScript = preload("res://scripts/combat_world.gd")
 const WeaponViewScript = preload("res://scripts/weapon_view.gd")
-const FIRE_SOUND_STREAM = preload("res://sound/pistol-sound-effect_zejYI9w.mp3")
+const FIRE_SOUND_STREAM = preload("res://sound/mp5-sound.mp3")
 const RELOAD_SOUND_STREAM = preload("res://sound/reload-gun-sound_CpHCnmK.mp3")
 
-var camera_view: TextureRect
 var crosshair_h: ColorRect
 var crosshair_v: ColorRect
 var ammo_label: Label
@@ -17,6 +16,7 @@ var enemy_label: Label
 var lan_status_label: Label
 var ip_input: LineEdit
 var weapon_view: Control
+var combat_world: Node3D
 var menu_button: Button
 var menu_panel: PanelContainer
 var lan_panel: PanelContainer
@@ -84,6 +84,9 @@ func _ready() -> void:
     network.medkit_updated.connect(_on_medkit_updated)
     network.grenade_updated.connect(_on_grenade_updated)
     network.action_confirmed.connect(_on_network_action_confirmed)
+    network.shot_feedback.connect(_on_shot_feedback)
+    if is_instance_valid(combat_world):
+        network.call("set_combat_world", combat_world)
     network.grenade_launched.connect(_on_grenade_launched)
     network.grenade_exploded.connect(_on_grenade_exploded)
 
@@ -94,9 +97,9 @@ func _ready() -> void:
     _on_medkit_updated(false, 0.0)
     _on_grenade_updated(true, 0.0)
 
-    # Camera startup and 3D view-model construction must not block HUD creation.
+    # Use a real 3D aiming camera and physics hitboxes instead of the rear-camera overlay.
     pending_optional_components = 2
-    call_deferred("_attach_camera_feed")
+    call_deferred("_attach_combat_world")
     call_deferred("_attach_weapon_view")
 
 func _set_startup_status(message: String) -> void:
@@ -110,14 +113,15 @@ func _optional_component_ready() -> void:
         startup_fallback = null
         startup_status = null
 
-func _attach_camera_feed() -> void:
-    if is_instance_valid(camera_view):
+func _attach_combat_world() -> void:
+    if is_instance_valid(combat_world):
         return
-    _set_startup_status("STARTING REAR CAMERA...")
-    camera_view = CameraFeedScript.new()
-    camera_view.name = "CameraFeed"
-    camera_view.z_index = -100
-    add_child(camera_view)
+    _set_startup_status("BUILDING 3D ARENA AND PLAYER HITBOXES...")
+    combat_world = CombatWorldScript.new()
+    combat_world.name = "CombatWorld3D"
+    add_child(combat_world)
+    if is_instance_valid(network):
+        network.call("set_combat_world", combat_world)
     _optional_component_ready()
 
 func _attach_weapon_view() -> void:
@@ -136,7 +140,8 @@ func _attach_weapon_view() -> void:
 
 func _build_interface() -> void:
     var fallback_background := ColorRect.new()
-    fallback_background.color = Color("101923")
+    # Keep the CanvasItem layer transparent so the 3D world remains visible behind the HUD.
+    fallback_background.color = Color(0.0, 0.0, 0.0, 0.0)
     fallback_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     fallback_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
     fallback_background.z_index = -200
@@ -306,10 +311,8 @@ func _toggle_zoom() -> void:
     _update_zoom_state()
 
 func _update_zoom_state() -> void:
-    if is_instance_valid(camera_view):
-        camera_view.pivot_offset = camera_view.size * 0.5
-        var magnification := 1.7 if zoom_enabled else 1.0
-        camera_view.scale = Vector2(magnification, magnification)
+    if is_instance_valid(combat_world):
+        combat_world.call("set_zoom_enabled", zoom_enabled)
 
     if is_instance_valid(zoom_scope_panel):
         zoom_scope_panel.visible = zoom_enabled
@@ -404,7 +407,10 @@ func _update_movement_joystick(screen_position: Vector2) -> void:
     var clamped_offset := drag_offset.limit_length(radius)
     move_knob.position = (move_pad.size - move_knob.size) * 0.5 + clamped_offset
     if is_instance_valid(network):
-        network.call("request_move", clamped_offset / radius)
+        var movement_input: Vector2 = clamped_offset / radius
+        if is_instance_valid(combat_world):
+            movement_input = combat_world.call("movement_to_world", movement_input)
+        network.call("request_move", movement_input)
 
 func _reset_movement_joystick() -> void:
     if is_instance_valid(move_knob) and is_instance_valid(move_pad):
@@ -1083,24 +1089,40 @@ func _process(delta: float) -> void:
             weapon_view.offset_bottom = 20.0 + recoil * 10.0
         _update_crosshair_position(Vector2(0.0, -recoil * 6.0))
 
+    _sync_combat_world()
+
+func _sync_combat_world() -> void:
+    if not is_instance_valid(combat_world) or not is_instance_valid(network):
+        return
+    var host_position: Vector2 = network.call("get_host_player_position")
+    var client_position: Vector2 = network.call("get_client_player_position")
+    var local_position: Vector2 = network.call("get_local_player_position")
+    var online := bool(network.call("is_online_match"))
+    var local_is_host := bool(network.call("is_local_host"))
+    combat_world.call("sync_match_state", host_position, client_position, local_position, online, local_is_host)
+
 func _unhandled_input(event: InputEvent) -> void:
     if custom_mode or (lan_panel != null and lan_panel.visible) or (menu_panel != null and menu_panel.visible):
         return
 
     if event is InputEventScreenTouch:
         if event.pressed and event.position.x < size.x * 0.76:
-            dragging_aim = true
-            last_aim_touch = event.position
+            var touching_move_pad := is_instance_valid(move_pad) and Rect2(move_pad.global_position, move_pad.size).has_point(event.position)
+            if not touching_move_pad:
+                dragging_aim = true
+                last_aim_touch = event.position
         elif not event.pressed:
             dragging_aim = false
 
     elif event is InputEventScreenDrag and dragging_aim:
         var drag_delta: Vector2 = event.position - last_aim_touch
         last_aim_touch = event.position
-        aim_offset += drag_delta * 0.55
-        aim_offset.x = clampf(aim_offset.x, -size.x * 0.3, size.x * 0.3)
-        aim_offset.y = clampf(aim_offset.y, -size.y * 0.25, size.y * 0.25)
-        _update_crosshair_position()
+        if is_instance_valid(combat_world):
+            combat_world.call("rotate_aim", drag_delta)
+
+    elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+        if is_instance_valid(combat_world):
+            combat_world.call("rotate_aim", event.relative)
 
 func _update_crosshair_position(extra_offset: Vector2 = Vector2.ZERO) -> void:
     if not is_instance_valid(crosshair_h) or not is_instance_valid(crosshair_v):
@@ -1114,7 +1136,10 @@ func _fire() -> void:
         return
     if not is_instance_valid(network):
         return
-    var accepted: bool = bool(network.call("request_fire"))
+    var aim_direction := Vector3(0.0, 0.0, -1.0)
+    if is_instance_valid(combat_world):
+        aim_direction = combat_world.call("get_aim_direction")
+    var accepted: bool = bool(network.call("request_fire", aim_direction))
     if not accepted:
         fire_cooldown = 0.16
         return
@@ -1127,6 +1152,31 @@ func _reload() -> void:
     if not is_instance_valid(network):
         return
     network.call("request_reload")
+
+func _on_shot_feedback(hit: bool, zone: String, damage: int) -> void:
+    var marker_color := Color("ffdc67") if hit else Color("b4ffff")
+    if is_instance_valid(crosshair_h):
+        crosshair_h.color = marker_color
+    if is_instance_valid(crosshair_v):
+        crosshair_v.color = marker_color
+    if is_instance_valid(grenade_feedback_label):
+        if hit:
+            grenade_feedback_label.text = ("HEADSHOT  -%d HP" % damage) if zone == "head" else ("HIT  -%d HP" % damage)
+        else:
+            grenade_feedback_label.text = "MISS"
+        grenade_feedback_label.modulate.a = 1.0
+        var feedback_tween := create_tween()
+        feedback_tween.tween_interval(0.55)
+        feedback_tween.tween_property(grenade_feedback_label, "modulate:a", 0.0, 0.25)
+        feedback_tween.finished.connect(func():
+            if is_instance_valid(grenade_feedback_label):
+                grenade_feedback_label.text = ""
+                grenade_feedback_label.modulate.a = 1.0
+            if is_instance_valid(crosshair_h):
+                crosshair_h.color = Color("b4ffff")
+            if is_instance_valid(crosshair_v):
+                crosshair_v.color = Color("b4ffff")
+        )
 
 func _on_network_action_confirmed(action: String, accepted: bool) -> void:
     if action == "fire":
@@ -1163,7 +1213,7 @@ func _on_health_updated(local_value: int, enemy_value: int, online: bool) -> voi
             fill.set_corner_radius_all(5)
             health_bar.add_theme_stylebox_override("fill", fill)
     if is_instance_valid(enemy_label):
-        enemy_label.text = ("ENEMY HP %03d" % enemy_value) if online else "LAN PRACTICE"
+        enemy_label.text = ("ENEMY HP %03d" % enemy_value) if online else ("TARGET HP %03d" % enemy_value)
 
 func _on_ammo_updated(magazine: int, reserve: int, reloading: bool, reload_seconds: float) -> void:
     if not is_instance_valid(ammo_label):

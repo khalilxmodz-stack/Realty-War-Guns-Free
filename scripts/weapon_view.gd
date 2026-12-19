@@ -66,17 +66,15 @@ func _build_first_person_weapon() -> void:
     _build_rifle()
 
 func _build_rifle() -> void:
-    # Prefer the user's imported, fully textured XM8 glTF model.
-    var imported_scene := load("res://models/scene.gltf") as PackedScene
+    # Use the supplied MP5 model and its corrected texture directory.
+    var imported_scene := load("res://models/mp5/scene.gltf") as PackedScene
     if imported_scene != null:
         var model_instance := imported_scene.instantiate() as Node3D
         if model_instance != null:
-            model_instance.name = "TexturedXM8FortuneStar"
-            model_instance.scale = Vector3.ONE * 0.082
-            # The glTF's long axis points toward +Z after its source transform.
-            # Rotate 180 degrees so the barrel points forward, away from the player.
-            model_instance.rotation_degrees = Vector3(2.0, 180.0, -2.0)
-            model_instance.position = Vector3(-0.16, 0.10, -0.18)
+            model_instance.name = "TexturedMP5"
+            model_instance.scale = Vector3.ONE * 0.014
+            model_instance.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+            model_instance.position = Vector3(-0.04, 0.08, -0.42)
             rifle_root.add_child(model_instance)
 
             for mesh_node in model_instance.find_children("*", "MeshInstance3D", true, false):
@@ -87,41 +85,18 @@ func _build_rifle() -> void:
             imported_model_loaded = true
             return
 
-    push_warning("Could not load res://models/scene.gltf; using the low-poly fallback rifle.")
+    push_warning("Could not load res://models/mp5/scene.gltf; using the low-poly MP5 fallback.")
     _build_fallback_rifle()
 
 func _build_fallback_rifle() -> void:
-    # The weapon points away from the camera along -Z, as a first-person view model.
-    _box("Upper receiver", Vector3(0.0, 0.02, -0.08), Vector3(0.48, 0.34, 1.20), Color("29343b"))
-    _box("Lower receiver", Vector3(0.0, -0.22, 0.12), Vector3(0.43, 0.22, 0.72), Color("1b252c"))
-    _box("Receiver bevel", Vector3(0.0, -0.03, 0.12), Vector3(0.51, 0.08, 0.58), Color("52616a"))
-    _box("Stock", Vector3(0.0, -0.01, 0.72), Vector3(0.40, 0.32, 0.62), Color("202a30"))
-    _box("Stock cheek rest", Vector3(0.0, 0.18, 0.72), Vector3(0.37, 0.12, 0.48), Color("3c4a52"))
-    _box("Shoulder pad", Vector3(0.0, -0.02, 1.04), Vector3(0.43, 0.36, 0.12), Color("11191e"))
-
-    _box("Handguard", Vector3(0.0, 0.02, -0.76), Vector3(0.43, 0.34, 0.78), Color("303d45"))
-    _box("Handguard top rail", Vector3(0.0, 0.25, -0.68), Vector3(0.32, 0.075, 0.92), Color("65747c"))
-    _cylinder("Long barrel", Vector3(0.0, 0.01, -1.34), 0.075, 0.075, 0.88, Color("151e24"))
-    _cylinder("Muzzle ring", Vector3(0.0, 0.01, -1.80), 0.12, 0.12, 0.13, Color("687780"))
-    _cylinder("Muzzle opening", Vector3(0.0, 0.01, -1.88), 0.085, 0.085, 0.035, Color("090e12"))
-
-    _box("Magazine", Vector3(0.0, -0.49, -0.02), Vector3(0.27, 0.55, 0.34), Color("131b20"))
-    _box("Magazine base", Vector3(0.0, -0.78, -0.02), Vector3(0.31, 0.08, 0.38), Color("65727a"))
-    _box("Pistol grip", Vector3(0.0, -0.48, 0.36), Vector3(0.25, 0.51, 0.30), Color("182127"))
-    _box("Trigger guard", Vector3(0.0, -0.34, -0.04), Vector3(0.30, 0.08, 0.28), Color("7a8b94"))
-
-    _box("Optic base", Vector3(0.0, 0.27, -0.16), Vector3(0.32, 0.10, 0.34), Color("10191f"))
-    _cylinder("Optic body", Vector3(0.0, 0.47, -0.16), 0.14, 0.14, 0.32, Color("263943"))
-    _cylinder("Optic lens", Vector3(0.0, 0.47, -0.345), 0.105, 0.105, 0.025, Color("426b79", 0.65), Color("37eaff", 0.7))
-    _box("Optic side mount", Vector3(0.18, 0.40, -0.16), Vector3(0.08, 0.10, 0.28), Color("73828a"))
-
-    # Low-poly top and side details give the rifle depth without expensive textures.
-    for i in range(5):
-        _box("Rail notch %d" % i, Vector3(0.0, 0.32, -0.98 + i * 0.15), Vector3(0.36, 0.06, 0.055), Color("8b989e"))
-    for i in range(4):
-        _box("Handguard vent %d" % i, Vector3(0.225, 0.0, -1.05 + i * 0.17), Vector3(0.025, 0.12, 0.09), Color("11191e"))
-    _box("Left receiver panel", Vector3(-0.25, 0.0, 0.06), Vector3(0.035, 0.20, 0.48), Color("64727a"))
-    _box("Right receiver panel", Vector3(0.25, 0.0, 0.06), Vector3(0.035, 0.20, 0.48), Color("64727a"))
+    _box("MP5 receiver", Vector3(0.0, 0.02, -0.12), Vector3(0.42, 0.34, 0.72), Color("303c44"))
+    _box("MP5 upper rail", Vector3(0.0, 0.23, -0.16), Vector3(0.28, 0.07, 0.76), Color("66747b"))
+    _box("MP5 handguard", Vector3(0.0, 0.02, -0.72), Vector3(0.38, 0.30, 0.48), Color("252f36"))
+    _cylinder("MP5 barrel", Vector3(0.0, 0.02, -1.13), 0.055, 0.055, 0.43, Color("151d23"))
+    _cylinder("MP5 muzzle", Vector3(0.0, 0.02, -1.36), 0.085, 0.085, 0.10, Color("69777e"))
+    _box("MP5 magazine", Vector3(0.0, -0.42, -0.04), Vector3(0.22, 0.55, 0.26), Color("161f25"))
+    _box("MP5 pistol grip", Vector3(0.0, -0.43, 0.25), Vector3(0.22, 0.42, 0.22), Color("1b252c"))
+    _box("MP5 stock", Vector3(0.0, 0.0, 0.43), Vector3(0.38, 0.27, 0.38), Color("202a30"))
 
 func _material(color: Color, emission: Color = Color.BLACK) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()

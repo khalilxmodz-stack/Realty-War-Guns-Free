@@ -6,6 +6,7 @@ signal ammo_updated(magazine: int, reserve: int, reloading: bool, reload_seconds
 signal medkit_updated(ready: bool, cooldown_seconds: float)
 signal grenade_updated(ready: bool, cooldown_seconds: float)
 signal action_confirmed(action: String, accepted: bool)
+signal shot_feedback(hit: bool, zone: String, damage: int)
 signal grenade_launched(origin: Vector2, landing: Vector2, flight_seconds: float, is_local_thrower: bool)
 signal grenade_exploded(landing: Vector2, damage: int, enemy_hit: bool)
 
@@ -40,6 +41,7 @@ var hosting := false
 var connected := false
 var client_peer_id := 0
 var status := "LAN: OFFLINE"
+var combat_world: Node3D
 var state_clock := 0.0
 var snapshot_sequence := 0
 var last_snapshot_sequence := -1
@@ -78,6 +80,7 @@ var client_grenade_ready_ms := 0
 
 # Offline practice state.
 var practice_hp := MAX_HP
+var practice_target_hp := MAX_HP
 var practice_magazine := MAGAZINE_SIZE
 var practice_reserve := START_RESERVE
 var practice_last_fire_ms := 0
@@ -153,8 +156,11 @@ func leave_game(show_status := true) -> void:
         _set_status("LAN: OFFLINE")
     _emit_local_state()
 
-func request_fire() -> bool:
-    return _request_action("fire")
+func set_combat_world(world: Node3D) -> void:
+    combat_world = world
+
+func request_fire(aim_direction: Vector3 = Vector3.ZERO) -> bool:
+    return _request_action("fire", 0.0, aim_direction)
 
 func request_reload() -> bool:
     return _request_action("reload")
@@ -190,9 +196,21 @@ func get_enemy_player_position() -> Vector2:
         return host_position
     return Vector2.ZERO
 
-func _request_action(action: String, aim_bias: float = 0.0) -> bool:
+func get_host_player_position() -> Vector2:
+    return host_position
+
+func get_client_player_position() -> Vector2:
+    return client_position
+
+func is_online_match() -> bool:
+    return hosting or connected
+
+func is_local_host() -> bool:
+    return hosting
+
+func _request_action(action: String, aim_bias: float = 0.0, aim_direction: Vector3 = Vector3.ZERO) -> bool:
     if hosting:
-        var host_accepted := _server_action(action, 1, aim_bias)
+        var host_accepted := _server_action(action, 1, aim_bias, aim_direction)
         action_confirmed.emit(action, host_accepted)
         return host_accepted
 
@@ -202,10 +220,10 @@ func _request_action(action: String, aim_bias: float = 0.0) -> bool:
             action_confirmed.emit(action, false)
             return false
         next_request_id += 1
-        _rpc_request_action.rpc_id(1, action, next_request_id, aim_bias)
+        _rpc_request_action.rpc_id(1, action, next_request_id, aim_bias, aim_direction)
         return true
 
-    var practice_accepted := _practice_action(action)
+    var practice_accepted := _practice_action(action, aim_direction)
     action_confirmed.emit(action, practice_accepted)
     return practice_accepted
 
@@ -296,6 +314,7 @@ func _reset_match_state() -> void:
 
 func _reset_practice_state() -> void:
     practice_hp = MAX_HP
+    practice_target_hp = MAX_HP
     practice_magazine = MAGAZINE_SIZE
     practice_reserve = START_RESERVE
     practice_last_fire_ms = 0
@@ -376,7 +395,7 @@ func _rpc_submit_move_input(sequence: int, direction: Vector2) -> void:
     remote_move_direction = direction.limit_length(1.0)
 
 @rpc("any_peer", "call_remote", "reliable", 0)
-func _rpc_request_action(action: String, request_id: int, aim_bias: float) -> void:
+func _rpc_request_action(action: String, request_id: int, aim_bias: float, aim_direction: Vector3) -> void:
     if not hosting or not connected:
         return
     var sender := multiplayer.get_remote_sender_id()
@@ -387,7 +406,7 @@ func _rpc_request_action(action: String, request_id: int, aim_bias: float) -> vo
         return
 
     last_client_request_id = request_id
-    var accepted := _server_action(action, sender, aim_bias)
+    var accepted := _server_action(action, sender, aim_bias, aim_direction)
     _rpc_action_result.rpc_id(sender, request_id, action, accepted)
 
 @rpc("authority", "call_remote", "reliable", 0)
@@ -395,6 +414,10 @@ func _rpc_action_result(request_id: int, action: String, accepted: bool) -> void
     if hosting or request_id <= 0:
         return
     action_confirmed.emit(action, accepted)
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_shot_feedback(hit: bool, zone: String, damage: int) -> void:
+    shot_feedback.emit(hit, zone, damage)
 
 @rpc("authority", "call_remote", "unreliable_ordered", 0)
 func _rpc_receive_state(snapshot: PackedInt32Array) -> void:
@@ -427,7 +450,7 @@ func _rpc_receive_state(snapshot: PackedInt32Array) -> void:
     client_grenade_ready_ms = now + maxi(0, snapshot[16])
     _emit_local_state()
 
-func _server_action(action: String, actor_id: int, aim_bias: float = 0.0) -> bool:
+func _server_action(action: String, actor_id: int, aim_bias: float = 0.0, aim_direction: Vector3 = Vector3.ZERO) -> bool:
     if not hosting:
         return false
     if actor_id != 1 and (not connected or actor_id != client_peer_id):
@@ -445,7 +468,6 @@ func _server_action(action: String, actor_id: int, aim_bias: float = 0.0) -> boo
                     return false
                 host_last_fire_ms = now
                 host_magazine -= 1
-                client_hp = maxi(0, client_hp - DAMAGE_PER_HIT)
             else:
                 if client_magazine <= 0 or client_reload_until_ms > now:
                     return false
@@ -453,7 +475,26 @@ func _server_action(action: String, actor_id: int, aim_bias: float = 0.0) -> boo
                     return false
                 client_last_fire_ms = now
                 client_magazine -= 1
-                host_hp = maxi(0, host_hp - DAMAGE_PER_HIT)
+
+            var shooter_slot := "host" if actor_is_host else "client"
+            var target_slot := "client" if actor_is_host else "host"
+            var hit := false
+            var hit_zone := ""
+            var hit_damage := 0
+            if connected and is_instance_valid(combat_world):
+                var hit_result: Dictionary = combat_world.call("raycast_player", shooter_slot, target_slot, aim_direction)
+                hit = bool(hit_result.get("hit", false))
+                hit_zone = str(hit_result.get("zone", ""))
+                if hit:
+                    hit_damage = 30 if hit_zone == "head" else DAMAGE_PER_HIT
+                    if actor_is_host:
+                        client_hp = maxi(0, client_hp - hit_damage)
+                    else:
+                        host_hp = maxi(0, host_hp - hit_damage)
+            if actor_is_host:
+                shot_feedback.emit(hit, hit_zone, hit_damage)
+            elif connected:
+                _rpc_shot_feedback.rpc_id(actor_id, hit, hit_zone, hit_damage)
 
         "reload":
             if actor_is_host:
@@ -578,7 +619,7 @@ func _finish_server_reloads(now: int) -> bool:
         changed = true
     return changed
 
-func _practice_action(action: String) -> bool:
+func _practice_action(action: String, aim_direction: Vector3 = Vector3.ZERO) -> bool:
     var now := Time.get_ticks_msec()
     match action:
         "fire":
@@ -588,6 +629,17 @@ func _practice_action(action: String) -> bool:
                 return false
             practice_last_fire_ms = now
             practice_magazine -= 1
+            var practice_hit := false
+            var practice_zone := ""
+            var practice_damage := 0
+            if is_instance_valid(combat_world):
+                var practice_result: Dictionary = combat_world.call("raycast_player", "practice_player", "practice_target", aim_direction)
+                practice_hit = bool(practice_result.get("hit", false))
+                practice_zone = str(practice_result.get("zone", ""))
+                if practice_hit:
+                    practice_damage = 30 if practice_zone == "head" else DAMAGE_PER_HIT
+                    practice_target_hp = maxi(0, practice_target_hp - practice_damage)
+            shot_feedback.emit(practice_hit, practice_zone, practice_damage)
 
         "reload":
             if practice_reload_until_ms > now or practice_magazine >= MAGAZINE_SIZE or practice_reserve <= 0:
@@ -671,7 +723,7 @@ func _emit_local_state() -> void:
         var grenade_left := maxf(0.0, float(client_grenade_ready_ms - now) / 1000.0)
         grenade_updated.emit(grenade_left <= 0.0, grenade_left)
     else:
-        health_updated.emit(practice_hp, -1, false)
+        health_updated.emit(practice_hp, practice_target_hp, false)
         ammo_updated.emit(practice_magazine, practice_reserve, practice_reload_until_ms > now,
             maxf(0.0, float(practice_reload_until_ms - now) / 1000.0))
         var heal_left := maxf(0.0, float(practice_medkit_ready_ms - now) / 1000.0)

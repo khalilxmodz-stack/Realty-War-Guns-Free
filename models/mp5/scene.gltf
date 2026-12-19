@@ -96,10 +96,10 @@
   ],
   "images": [
     {
-      "uri": "textures/MESH-0_baseColor.png"
+      "uri": "texture/MESH-0_baseColor.png"
     },
     {
-      "uri": "textures/MESH-0_metallicRoughness.png"
+      "uri": "texture/MESH-0_metallicRoughness.png"
     }
   ],
   "materials": [
