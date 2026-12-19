@@ -12,6 +12,7 @@ var crosshair_v: ColorRect
 var ammo_label: Label
 var health_label: Label
 var health_bar: ProgressBar
+var health_color_state := 0
 var enemy_label: Label
 var lan_status_label: Label
 var ip_input: LineEdit
@@ -922,7 +923,7 @@ func _fire() -> void:
     var accepted: bool = bool(network.call("request_fire"))
     if not accepted:
         return
-    fire_cooldown = 0.12
+    fire_cooldown = 0.18
     recoil = minf(recoil + 1.0, 3.0)
     if is_instance_valid(weapon_view):
         weapon_view.call("play_recoil")
@@ -955,10 +956,13 @@ func _on_health_updated(local_value: int, enemy_value: int, online: bool) -> voi
         health_label.text = "HEALTH %03d" % local_value
     if is_instance_valid(health_bar):
         health_bar.value = local_value
-        var fill := StyleBoxFlat.new()
-        fill.bg_color = Color("38e78c") if local_value > 50 else (Color("ffca55") if local_value > 25 else Color("ff5d68"))
-        fill.set_corner_radius_all(5)
-        health_bar.add_theme_stylebox_override("fill", fill)
+        var next_color_state := 0 if local_value > 50 else (1 if local_value > 25 else 2)
+        if next_color_state != health_color_state:
+            health_color_state = next_color_state
+            var fill := StyleBoxFlat.new()
+            fill.bg_color = Color("38e78c") if health_color_state == 0 else (Color("ffca55") if health_color_state == 1 else Color("ff5d68"))
+            fill.set_corner_radius_all(5)
+            health_bar.add_theme_stylebox_override("fill", fill)
     if is_instance_valid(enemy_label):
         enemy_label.text = ("ENEMY HP %03d" % enemy_value) if online else "LAN PRACTICE"
 
