@@ -50,6 +50,10 @@ var zoom_scope_plus: Label
 var zoom_enabled := false
 var fire_audio: AudioStreamPlayer
 var reload_audio: AudioStreamPlayer
+var weapon_settings_panel: PanelContainer
+var weapon_settings_sliders: Dictionary = {}
+var weapon_settings_value_labels: Dictionary = {}
+var weapon_settings_status: Label
 var startup_fallback: CanvasLayer
 var startup_status: Label
 var pending_optional_components := 0
@@ -71,6 +75,7 @@ func _ready() -> void:
     network.health_updated.connect(_on_health_updated)
     network.ammo_updated.connect(_on_ammo_updated)
     network.medkit_updated.connect(_on_medkit_updated)
+    network.action_confirmed.connect(_on_network_action_confirmed)
 
     _load_custom_layout()
     _on_status_updated("LAN: OFFLINE")
@@ -216,6 +221,7 @@ func _build_interface() -> void:
     custom_buttons = [fire_button, reload_button, heal_button, zoom_button]
     _build_menu()
     _build_lan_panel()
+    _build_weapon_settings_panel()
     _build_custom_controls_ui()
     _build_zoom_scope()
     _update_crosshair_position()
@@ -311,7 +317,7 @@ func _build_menu() -> void:
     menu_panel.offset_left = -292
     menu_panel.offset_top = 68
     menu_panel.offset_right = -18
-    menu_panel.offset_bottom = 230
+    menu_panel.offset_bottom = 278
     menu_panel.add_theme_stylebox_override("panel", _panel_style())
     menu_panel.z_index = 100
     menu_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -333,6 +339,11 @@ func _build_menu() -> void:
     custom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     custom.pressed.connect(_begin_custom_controls)
     content.add_child(custom)
+
+    var weapon_settings := _button("WEAPON SETTINGS", Vector2.ZERO, Vector2(240, 44))
+    weapon_settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    weapon_settings.pressed.connect(_open_weapon_settings)
+    content.add_child(weapon_settings)
 
     var close := _button("CLOSE", Vector2.ZERO, Vector2(240, 38))
     close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -389,6 +400,165 @@ func _build_lan_panel() -> void:
     back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     back.pressed.connect(func(): lan_panel.visible = false)
     content.add_child(back)
+
+func _build_weapon_settings_panel() -> void:
+    weapon_settings_panel = PanelContainer.new()
+    weapon_settings_panel.name = "WeaponSettings"
+    weapon_settings_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    weapon_settings_panel.offset_left = -245
+    weapon_settings_panel.offset_top = -270
+    weapon_settings_panel.offset_right = 245
+    weapon_settings_panel.offset_bottom = 270
+    weapon_settings_panel.z_index = 130
+    weapon_settings_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+    weapon_settings_panel.visible = false
+    weapon_settings_panel.add_theme_stylebox_override("panel", _panel_style())
+    add_child(weapon_settings_panel)
+
+    var content := VBoxContainer.new()
+    content.add_theme_constant_override("separation", 8)
+    weapon_settings_panel.add_child(content)
+
+    content.add_child(_label("WEAPON SETTINGS", 20, Color("66f5ff")))
+    content.add_child(_label("Adjust the rifle position, angle and size in real time.", 12, Color("c7dce5")))
+
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size = Vector2(0, 385)
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    content.add_child(scroll)
+
+    var rows := VBoxContainer.new()
+    rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    rows.add_theme_constant_override("separation", 7)
+    scroll.add_child(rows)
+
+    _add_weapon_slider(rows, "POSITION X", "position_x", -2.0, 2.0, 0.01)
+    _add_weapon_slider(rows, "POSITION Y", "position_y", -2.0, 2.0, 0.01)
+    _add_weapon_slider(rows, "POSITION Z", "position_z", -2.0, 2.0, 0.01)
+    _add_weapon_slider(rows, "ROTATION X", "rotation_x", -180.0, 180.0, 1.0)
+    _add_weapon_slider(rows, "ROTATION Y", "rotation_y", -180.0, 180.0, 1.0)
+    _add_weapon_slider(rows, "ROTATION Z", "rotation_z", -180.0, 180.0, 1.0)
+    _add_weapon_slider(rows, "WEAPON SCALE", "scale", 0.45, 2.5, 0.05)
+
+    weapon_settings_status = _label("Changes are previewed instantly.", 12, Color("c7dce5"))
+    content.add_child(weapon_settings_status)
+
+    var actions := HBoxContainer.new()
+    actions.add_theme_constant_override("separation", 7)
+    content.add_child(actions)
+
+    var reset := _button("RESET", Vector2.ZERO, Vector2(105, 42))
+    reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    reset.pressed.connect(_reset_weapon_settings)
+    actions.add_child(reset)
+
+    var save := _button("SAVE", Vector2.ZERO, Vector2(105, 42))
+    save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    save.pressed.connect(_save_weapon_settings)
+    actions.add_child(save)
+
+    var close := _button("BACK", Vector2.ZERO, Vector2(105, 42))
+    close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    close.pressed.connect(func(): weapon_settings_panel.visible = false)
+    actions.add_child(close)
+
+func _add_weapon_slider(parent: VBoxContainer, title: String, setting_key: String, minimum: float, maximum: float, step_value: float) -> void:
+    var row := HBoxContainer.new()
+    row.custom_minimum_size = Vector2(0, 37)
+    row.add_theme_constant_override("separation", 7)
+    parent.add_child(row)
+
+    var name_label := _label(title, 11, Color("eaffff"))
+    name_label.custom_minimum_size = Vector2(96, 0)
+    row.add_child(name_label)
+
+    var slider := HSlider.new()
+    slider.min_value = minimum
+    slider.max_value = maximum
+    slider.step = step_value
+    slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    slider.custom_minimum_size = Vector2(130, 28)
+    slider.value = 0.0
+    slider.value_changed.connect(_on_weapon_setting_changed.bind(setting_key))
+    row.add_child(slider)
+    weapon_settings_sliders[setting_key] = slider
+
+    var value_label := _label("0.00", 11, Color("66f5ff"))
+    value_label.custom_minimum_size = Vector2(46, 0)
+    value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    row.add_child(value_label)
+    weapon_settings_value_labels[setting_key] = value_label
+
+func _open_weapon_settings() -> void:
+    menu_panel.visible = false
+    lan_panel.visible = false
+    weapon_settings_panel.visible = true
+    _sync_weapon_settings()
+
+func _get_weapon_settings() -> Dictionary:
+    if is_instance_valid(weapon_view):
+        return weapon_view.call("get_weapon_settings")
+    return {
+        "position": Vector3(-0.28, -0.48, -0.48),
+        "rotation": Vector3(-2.0, 0.0, 0.0),
+        "scale": 1.0
+    }
+
+func _sync_weapon_settings() -> void:
+    var settings := _get_weapon_settings()
+    var position_value: Vector3 = settings.get("position", Vector3(-0.28, -0.48, -0.48))
+    var rotation_value: Vector3 = settings.get("rotation", Vector3(-2.0, 0.0, 0.0))
+    var scale_value := float(settings.get("scale", 1.0))
+    var values := {
+        "position_x": position_value.x,
+        "position_y": position_value.y,
+        "position_z": position_value.z,
+        "rotation_x": rotation_value.x,
+        "rotation_y": rotation_value.y,
+        "rotation_z": rotation_value.z,
+        "scale": scale_value
+    }
+    for key in values:
+        var slider := weapon_settings_sliders.get(key) as HSlider
+        var value_label := weapon_settings_value_labels.get(key) as Label
+        if is_instance_valid(slider):
+            slider.set_value_no_signal(float(values[key]))
+        if is_instance_valid(value_label):
+            value_label.text = "%.2f" % float(values[key])
+
+func _on_weapon_setting_changed(value: float, setting_key: String) -> void:
+    if not is_instance_valid(weapon_view):
+        return
+    var settings := _get_weapon_settings()
+    var position_value: Vector3 = settings.get("position", Vector3(-0.28, -0.48, -0.48))
+    var rotation_value: Vector3 = settings.get("rotation", Vector3(-2.0, 0.0, 0.0))
+    var scale_value := float(settings.get("scale", 1.0))
+
+    match setting_key:
+        "position_x": position_value.x = value
+        "position_y": position_value.y = value
+        "position_z": position_value.z = value
+        "rotation_x": rotation_value.x = value
+        "rotation_y": rotation_value.y = value
+        "rotation_z": rotation_value.z = value
+        "scale": scale_value = value
+
+    weapon_view.call("set_weapon_transform", position_value, rotation_value, scale_value)
+    var value_label := weapon_settings_value_labels.get(setting_key) as Label
+    if is_instance_valid(value_label):
+        value_label.text = "%.2f" % value
+    if is_instance_valid(weapon_settings_status):
+        weapon_settings_status.text = "Preview updated. Press SAVE to keep it."
+
+func _save_weapon_settings() -> void:
+    if is_instance_valid(weapon_view) and bool(weapon_view.call("save_weapon_settings")):
+        weapon_settings_status.text = "WEAPON SETTINGS SAVED"
+
+func _reset_weapon_settings() -> void:
+    if is_instance_valid(weapon_view):
+        weapon_view.call("reset_weapon_settings")
+        _sync_weapon_settings()
+        weapon_settings_status.text = "DEFAULT WEAPON VIEW RESTORED"
 
 func _build_custom_controls_ui() -> void:
     custom_hint = _label("TAP A BUTTON TO SELECT, DRAG TO MOVE", 14, Color("ffffff"))
@@ -751,15 +921,20 @@ func _fire() -> void:
         return
     fire_cooldown = 0.12
     recoil = minf(recoil + 1.0, 3.0)
-    _play_sound(fire_audio)
     if is_instance_valid(weapon_view):
         weapon_view.call("play_recoil")
 
 func _reload() -> void:
     if not is_instance_valid(network):
         return
-    var accepted: bool = bool(network.call("request_reload"))
-    if accepted:
+    network.call("request_reload")
+
+func _on_network_action_confirmed(action: String, accepted: bool) -> void:
+    if not accepted:
+        return
+    if action == "fire":
+        _play_sound(fire_audio)
+    elif action == "reload":
         _play_sound(reload_audio)
         if is_instance_valid(weapon_view):
             weapon_view.call("play_reload")

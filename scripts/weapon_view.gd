@@ -4,10 +4,18 @@ var weapon_viewport: SubViewport
 var rifle_root: Node3D
 var sway_clock := 0.0
 var imported_model_loaded := false
+const DEFAULT_WEAPON_POSITION := Vector3(-0.28, -0.48, -0.48)
+const DEFAULT_WEAPON_ROTATION := Vector3(-2.0, 0.0, 0.0)
+const DEFAULT_WEAPON_SCALE := 1.0
+var weapon_base_position: Vector3 = DEFAULT_WEAPON_POSITION
+var weapon_base_rotation: Vector3 = DEFAULT_WEAPON_ROTATION
+var weapon_scale := DEFAULT_WEAPON_SCALE
+const WEAPON_CONFIG_PATH := "user://weapon_view.cfg"
 
 func _ready() -> void:
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     clip_contents = true
+    _load_weapon_settings()
     _build_first_person_weapon()
 
 func _build_first_person_weapon() -> void:
@@ -50,9 +58,9 @@ func _build_first_person_weapon() -> void:
 
     rifle_root = Node3D.new()
     rifle_root.name = "FirstPersonRifleAndArms"
-    # Keep the rifle slightly left of center and closer to the camera.
-    rifle_root.position = Vector3(-0.28, -0.48, -0.48)
-    rifle_root.rotation_degrees = Vector3(-2.0, 0.0, 0.0)
+    rifle_root.position = weapon_base_position
+    rifle_root.rotation_degrees = weapon_base_rotation
+    rifle_root.scale = Vector3.ONE * weapon_scale
     world.add_child(rifle_root)
 
     _build_rifle()
@@ -160,21 +168,67 @@ func _process(delta: float) -> void:
     if sway_clock < 1.0 / 30.0:
         return
     sway_clock = fmod(sway_clock, 1.0 / 30.0)
-    rifle_root.position.y = -0.60 + sin(Time.get_ticks_msec() * 0.0018) * 0.012
+    rifle_root.position.y = weapon_base_position.y + sin(Time.get_ticks_msec() * 0.0018) * 0.012
+
+func get_weapon_settings() -> Dictionary:
+    return {
+        "position": weapon_base_position,
+        "rotation": weapon_base_rotation,
+        "scale": weapon_scale
+    }
+
+func set_weapon_transform(position_value: Vector3, rotation_value: Vector3, scale_value: float) -> void:
+    weapon_base_position = position_value
+    weapon_base_rotation = rotation_value
+    weapon_scale = clampf(scale_value, 0.45, 2.5)
+    _apply_weapon_transform()
+
+func _apply_weapon_transform() -> void:
+    if rifle_root == null:
+        return
+    rifle_root.position = weapon_base_position
+    rifle_root.rotation_degrees = weapon_base_rotation
+    rifle_root.scale = Vector3.ONE * weapon_scale
+
+func save_weapon_settings() -> bool:
+    var config := ConfigFile.new()
+    config.set_value("weapon", "position", weapon_base_position)
+    config.set_value("weapon", "rotation", weapon_base_rotation)
+    config.set_value("weapon", "scale", weapon_scale)
+    var error := config.save(WEAPON_CONFIG_PATH)
+    if error != OK:
+        push_warning("Could not save weapon settings: " + str(error))
+        return false
+    return true
+
+func reset_weapon_settings() -> void:
+    set_weapon_transform(DEFAULT_WEAPON_POSITION, DEFAULT_WEAPON_ROTATION, DEFAULT_WEAPON_SCALE)
+    save_weapon_settings()
+
+func _load_weapon_settings() -> void:
+    var config := ConfigFile.new()
+    if config.load(WEAPON_CONFIG_PATH) != OK:
+        return
+    var loaded_position: Vector3 = config.get_value("weapon", "position", DEFAULT_WEAPON_POSITION)
+    var loaded_rotation: Vector3 = config.get_value("weapon", "rotation", DEFAULT_WEAPON_ROTATION)
+    var loaded_scale := float(config.get_value("weapon", "scale", DEFAULT_WEAPON_SCALE))
+    weapon_base_position = loaded_position
+    weapon_base_rotation = loaded_rotation
+    weapon_scale = clampf(loaded_scale, 0.45, 2.5)
 
 func play_recoil() -> void:
     if rifle_root == null:
         return
     var tween := create_tween()
-    tween.tween_property(rifle_root, "position:z", -0.40, 0.045)
-    tween.tween_property(rifle_root, "position:z", -0.62, 0.13)
-    tween.parallel().tween_property(rifle_root, "rotation_degrees:x", -8.0, 0.045)
-    tween.tween_property(rifle_root, "rotation_degrees:x", -4.0, 0.13)
+    tween.tween_property(rifle_root, "position:z", weapon_base_position.z - 0.16, 0.045)
+    tween.tween_property(rifle_root, "position:z", weapon_base_position.z, 0.13)
+    tween.parallel().tween_property(rifle_root, "rotation_degrees:x", weapon_base_rotation.x - 6.0, 0.045)
+    tween.tween_property(rifle_root, "rotation_degrees:x", weapon_base_rotation.x, 0.13)
 
 func play_reload() -> void:
     if rifle_root == null:
         return
     var tween := create_tween()
-    tween.tween_property(rifle_root, "rotation_degrees:z", 11.0, 0.18)
+    tween.tween_property(rifle_root, "rotation_degrees:z", weapon_base_rotation.z + 9.0, 0.18)
     tween.tween_interval(0.32)
-    tween.tween_property(rifle_root, "rotation_degrees:z", 0.0, 0.22)
+    tween.tween_property(rifle_root, "rotation_degrees:z", weapon_base_rotation.z, 0.22)
