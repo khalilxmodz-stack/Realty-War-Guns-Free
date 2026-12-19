@@ -12,6 +12,7 @@ var active_camera_slot := ""
 var zoom_enabled := false
 var camera_yaw := 0.0
 var camera_pitch := deg_to_rad(DEFAULT_CAMERA_PITCH)
+var online_orientations_ready := false
 
 func _ready() -> void:
     _build_environment()
@@ -207,17 +208,25 @@ func sync_match_state(host_position: Vector2, client_position: Vector2, practice
     if online:
         host_avatar.position = Vector3(host_position.x, 0.0, host_position.y)
         client_avatar.position = Vector3(client_position.x, 0.0, client_position.y)
-        host_avatar.rotation.y = 0.0
-        client_avatar.rotation.y = PI
+        if not online_orientations_ready:
+            _face_avatar_towards(host_avatar, client_avatar)
+            _face_avatar_towards(client_avatar, host_avatar)
+            online_orientations_ready = true
         var local_slot := "host" if local_is_host else "client"
         var local_avatar := host_avatar if local_is_host else client_avatar
         if active_camera_slot != local_slot or aim_camera == null or aim_camera.get_parent() != local_avatar:
             _attach_camera(local_avatar, local_slot)
     else:
+        online_orientations_ready = false
         practice_avatar.position = Vector3(practice_position.x, 0.0, practice_position.y)
         practice_avatar.rotation.y = 0.0
         if active_camera_slot != "practice_player" or aim_camera == null or aim_camera.get_parent() != practice_avatar:
             _attach_camera(practice_avatar, "practice_player")
+
+func _face_avatar_towards(avatar: CharacterBody3D, target: CharacterBody3D) -> void:
+    var direction := (target.global_position - avatar.global_position).normalized()
+    if direction.length_squared() > 0.001:
+        avatar.rotation.y = atan2(-direction.x, -direction.z)
 
 func rotate_aim(screen_delta: Vector2) -> void:
     if aim_camera == null:
@@ -277,7 +286,12 @@ func raycast_player(shooter_slot: String, target_slot: String, aim_direction: Ve
     query.collide_with_areas = true
     query.collide_with_bodies = true
     query.hit_from_inside = false
-    query.exclude = [shooter.get_rid()]
+    var excluded_rids: Array[RID] = [shooter.get_rid()]
+    for area_node in shooter.find_children("*", "Area3D", true, false):
+        var own_hitbox := area_node as Area3D
+        if own_hitbox != null:
+            excluded_rids.append(own_hitbox.get_rid())
+    query.exclude = excluded_rids
     var result := get_world_3d().direct_space_state.intersect_ray(query)
     if result.is_empty():
         return {"hit": false, "zone": "", "distance": 0.0}
