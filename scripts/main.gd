@@ -26,6 +26,14 @@ var reload_button: Button
 var heal_button: Button
 var custom_done_button: Button
 var custom_hint: Label
+var custom_settings_panel: PanelContainer
+var custom_selected_label: Label
+var custom_scale_slider: HSlider
+var custom_scale_value_label: Label
+var custom_opacity_slider: HSlider
+var custom_opacity_value_label: Label
+var custom_color_picker: ColorPickerButton
+var selected_custom_button: Button
 var custom_buttons: Array[Control] = []
 var custom_mode := false
 var dragged_control: Control
@@ -102,9 +110,9 @@ func _attach_weapon_view() -> void:
     _set_startup_status("LOADING 3D FIRST-PERSON WEAPON...")
     weapon_view = WeaponViewScript.new()
     weapon_view.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-    weapon_view.offset_left = -510
-    weapon_view.offset_top = -440
-    weapon_view.offset_right = 18
+    weapon_view.offset_left = -690
+    weapon_view.offset_top = -500
+    weapon_view.offset_right = -18
     weapon_view.offset_bottom = 20
     weapon_view.z_index = 15
     add_child(weapon_view)
@@ -243,12 +251,13 @@ func _build_zoom_scope() -> void:
     zoom_scope_panel.z_index = 70
 
     var scope_style := StyleBoxFlat.new()
-    scope_style.bg_color = Color(0.0, 0.0, 0.0, 0.78)
-    scope_style.border_color = Color("d9fbff")
-    scope_style.set_border_width_all(4)
+    # Transparent fill: the live camera remains visible inside the scope frame.
+    scope_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+    scope_style.border_color = Color(0.82, 0.98, 1.0, 0.62)
+    scope_style.set_border_width_all(3)
     scope_style.set_corner_radius_all(5)
-    scope_style.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
-    scope_style.shadow_size = 12
+    scope_style.shadow_color = Color(0.0, 0.0, 0.0, 0.18)
+    scope_style.shadow_size = 4
     zoom_scope_panel.add_theme_stylebox_override("panel", scope_style)
     add_child(zoom_scope_panel)
 
@@ -382,12 +391,12 @@ func _build_lan_panel() -> void:
     content.add_child(back)
 
 func _build_custom_controls_ui() -> void:
-    custom_hint = _label("DRAG FIRE / RELOAD / HEAL TO MOVE THEM", 15, Color("ffffff"))
+    custom_hint = _label("TAP A BUTTON TO SELECT, DRAG TO MOVE", 14, Color("ffffff"))
     custom_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
     custom_hint.offset_left = -220
     custom_hint.offset_top = 16
     custom_hint.offset_right = 220
-    custom_hint.offset_bottom = 44
+    custom_hint.offset_bottom = 42
     custom_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     custom_hint.z_index = 150
     custom_hint.visible = false
@@ -399,10 +408,67 @@ func _build_custom_controls_ui() -> void:
     custom_done_button.offset_top = 14
     custom_done_button.offset_right = -18
     custom_done_button.offset_bottom = 56
-    custom_done_button.z_index = 160
+    custom_done_button.z_index = 170
     custom_done_button.visible = false
     custom_done_button.pressed.connect(_finish_custom_controls)
     add_child(custom_done_button)
+
+    # Compact editor panel for the currently selected touch button.
+    custom_settings_panel = PanelContainer.new()
+    custom_settings_panel.name = "CustomButtonSettings"
+    custom_settings_panel.position = Vector2(14.0, 138.0)
+    custom_settings_panel.size = Vector2(260.0, 188.0)
+    custom_settings_panel.z_index = 160
+    custom_settings_panel.visible = false
+    custom_settings_panel.add_theme_stylebox_override("panel", _panel_style())
+    add_child(custom_settings_panel)
+
+    var editor := VBoxContainer.new()
+    editor.add_theme_constant_override("separation", 5)
+    custom_settings_panel.add_child(editor)
+
+    custom_selected_label = _label("EDITING: FIRE", 14, Color("66f5ff"))
+    editor.add_child(custom_selected_label)
+
+    var scale_row := HBoxContainer.new()
+    editor.add_child(scale_row)
+    scale_row.add_child(_label("SCALE", 13, Color("eaffff")))
+    custom_scale_slider = HSlider.new()
+    custom_scale_slider.min_value = 0.65
+    custom_scale_slider.max_value = 1.8
+    custom_scale_slider.step = 0.05
+    custom_scale_slider.value = 1.0
+    custom_scale_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    custom_scale_slider.custom_minimum_size = Vector2(118, 24)
+    custom_scale_slider.value_changed.connect(_on_custom_scale_changed)
+    scale_row.add_child(custom_scale_slider)
+    custom_scale_value_label = _label("1.00x", 12, Color("d9faff"))
+    scale_row.add_child(custom_scale_value_label)
+
+    var opacity_row := HBoxContainer.new()
+    editor.add_child(opacity_row)
+    opacity_row.add_child(_label("OPACITY", 13, Color("eaffff")))
+    custom_opacity_slider = HSlider.new()
+    custom_opacity_slider.min_value = 0.15
+    custom_opacity_slider.max_value = 1.0
+    custom_opacity_slider.step = 0.05
+    custom_opacity_slider.value = 1.0
+    custom_opacity_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    custom_opacity_slider.custom_minimum_size = Vector2(118, 24)
+    custom_opacity_slider.value_changed.connect(_on_custom_opacity_changed)
+    opacity_row.add_child(custom_opacity_slider)
+    custom_opacity_value_label = _label("100%", 12, Color("d9faff"))
+    opacity_row.add_child(custom_opacity_value_label)
+
+    var color_row := HBoxContainer.new()
+    editor.add_child(color_row)
+    color_row.add_child(_label("BUTTON COLOR", 13, Color("eaffff")))
+    custom_color_picker = ColorPickerButton.new()
+    custom_color_picker.color = Color("25eaff")
+    custom_color_picker.custom_minimum_size = Vector2(84, 32)
+    custom_color_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    custom_color_picker.color_changed.connect(_on_custom_color_changed)
+    color_row.add_child(custom_color_picker)
 
 func _panel_style() -> StyleBoxFlat:
     var style := StyleBoxFlat.new()
@@ -434,6 +500,9 @@ func _begin_custom_controls() -> void:
     menu_button.visible = false
     custom_done_button.visible = true
     custom_hint.visible = true
+    custom_settings_panel.visible = true
+    selected_custom_button = fire_button
+    _sync_custom_editor()
 
 func _finish_custom_controls() -> void:
     _save_custom_layout()
@@ -441,6 +510,8 @@ func _finish_custom_controls() -> void:
     dragged_control = null
     custom_done_button.visible = false
     custom_hint.visible = false
+    custom_settings_panel.visible = false
+    selected_custom_button = null
     menu_button.visible = true
 
 func _input(event: InputEvent) -> void:
@@ -452,6 +523,8 @@ func _input(event: InputEvent) -> void:
             for control in custom_buttons:
                 if control.get_global_rect().has_point(event.position):
                     dragged_control = control
+                    selected_custom_button = control as Button
+                    _sync_custom_editor()
                     last_custom_touch = event.position
                     get_viewport().set_input_as_handled()
                     return
@@ -477,25 +550,106 @@ func _load_custom_layout() -> void:
     var buttons := {"fire": fire_button, "reload": reload_button, "heal": heal_button}
     buttons["zoom"] = zoom_button
     for key in buttons:
-        var control: Control = buttons[key]
+        var control := buttons[key] as Button
         control.offset_left = float(config.get_value(key, "left", control.offset_left))
         control.offset_top = float(config.get_value(key, "top", control.offset_top))
         control.offset_right = float(config.get_value(key, "right", control.offset_right))
         control.offset_bottom = float(config.get_value(key, "bottom", control.offset_bottom))
+        var saved_scale := float(config.get_value(key, "scale", 1.0))
+        var saved_opacity := float(config.get_value(key, "opacity", 1.0))
+        var saved_color: Color = config.get_value(key, "color", Color("25eaff"))
+        _apply_custom_button_style(control, saved_color, saved_opacity, saved_scale)
 
 func _save_custom_layout() -> void:
     var config := ConfigFile.new()
     var buttons := {"fire": fire_button, "reload": reload_button, "heal": heal_button}
     buttons["zoom"] = zoom_button
     for key in buttons:
-        var control: Control = buttons[key]
+        var control := buttons[key] as Button
         config.set_value(key, "left", control.offset_left)
         config.set_value(key, "top", control.offset_top)
         config.set_value(key, "right", control.offset_right)
         config.set_value(key, "bottom", control.offset_bottom)
+        config.set_value(key, "scale", control.scale.x)
+        config.set_value(key, "opacity", control.modulate.a)
+        config.set_value(key, "color", control.get_meta("custom_button_color", Color("25eaff")))
     var error := config.save("user://custom_controls.cfg")
     if error != OK:
         push_warning("Could not save custom touch controls: " + str(error))
+
+func _sync_custom_editor() -> void:
+    if not is_instance_valid(selected_custom_button):
+        return
+    if is_instance_valid(custom_selected_label):
+        custom_selected_label.text = "EDITING: " + selected_custom_button.text
+    if is_instance_valid(custom_scale_slider):
+        custom_scale_slider.set_value_no_signal(selected_custom_button.scale.x)
+        custom_scale_value_label.text = "%.2fx" % selected_custom_button.scale.x
+    if is_instance_valid(custom_opacity_slider):
+        custom_opacity_slider.set_value_no_signal(selected_custom_button.modulate.a)
+        custom_opacity_value_label.text = "%d%%" % roundi(selected_custom_button.modulate.a * 100.0)
+    if is_instance_valid(custom_color_picker):
+        custom_color_picker.color = selected_custom_button.get_meta("custom_button_color", Color("25eaff"))
+
+func _apply_custom_button_style(button: Button, button_color: Color, opacity: float, scale_value: float) -> void:
+    if not is_instance_valid(button):
+        return
+    var safe_scale := clampf(scale_value, 0.65, 1.8)
+    var safe_opacity := clampf(opacity, 0.15, 1.0)
+    button.set_meta("custom_button_color", button_color)
+    button.pivot_offset = button.size * 0.5
+    button.scale = Vector2.ONE * safe_scale
+    button.modulate = Color(1.0, 1.0, 1.0, safe_opacity)
+
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = button_color.darkened(0.68)
+    normal.bg_color.a = 0.94
+    normal.border_color = button_color
+    normal.set_border_width_all(2)
+    normal.set_corner_radius_all(9)
+    normal.shadow_color = Color(button_color.r, button_color.g, button_color.b, 0.16)
+    normal.shadow_size = 4
+    normal.content_margin_left = 8
+    normal.content_margin_right = 8
+    normal.content_margin_top = 5
+    normal.content_margin_bottom = 5
+
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = button_color.darkened(0.38)
+    hover.bg_color.a = 0.98
+    hover.border_color = button_color.lightened(0.22)
+
+    var pressed := normal.duplicate() as StyleBoxFlat
+    pressed.bg_color = button_color.darkened(0.18)
+    pressed.bg_color.a = 1.0
+    pressed.border_color = Color("ffffff")
+
+    button.add_theme_stylebox_override("normal", normal)
+    button.add_theme_stylebox_override("hover", hover)
+    button.add_theme_stylebox_override("pressed", pressed)
+    button.add_theme_stylebox_override("focus", normal)
+
+func _on_custom_scale_changed(value: float) -> void:
+    if not is_instance_valid(selected_custom_button):
+        return
+    selected_custom_button.pivot_offset = selected_custom_button.size * 0.5
+    selected_custom_button.scale = Vector2.ONE * value
+    custom_scale_value_label.text = "%.2fx" % value
+    _save_custom_layout()
+
+func _on_custom_opacity_changed(value: float) -> void:
+    if not is_instance_valid(selected_custom_button):
+        return
+    var current_color: Color = selected_custom_button.get_meta("custom_button_color", Color("25eaff"))
+    _apply_custom_button_style(selected_custom_button, current_color, value, selected_custom_button.scale.x)
+    custom_opacity_value_label.text = "%d%%" % roundi(value * 100.0)
+    _save_custom_layout()
+
+func _on_custom_color_changed(value: Color) -> void:
+    if not is_instance_valid(selected_custom_button):
+        return
+    _apply_custom_button_style(selected_custom_button, value, selected_custom_button.modulate.a, selected_custom_button.scale.x)
+    _save_custom_layout()
 
 func _label(text_value: String, font_size: int, color: Color) -> Label:
     var label := Label.new()
@@ -512,6 +666,8 @@ func _button(caption: String, at: Vector2, dimensions: Vector2, bottom_right := 
     button.text = caption
     button.position = at
     button.size = dimensions
+    button.pivot_offset = dimensions * 0.5
+    button.set_meta("custom_button_color", Color("25eaff"))
     if bottom_right:
         button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
         button.offset_left = at.x
@@ -555,7 +711,7 @@ func _process(delta: float) -> void:
     if recoil > 0.0:
         recoil = move_toward(recoil, 0.0, delta * 5.0)
         if is_instance_valid(weapon_view):
-            weapon_view.offset_top = -440.0 + recoil * 10.0
+            weapon_view.offset_top = -500.0 + recoil * 10.0
             weapon_view.offset_bottom = 20.0 + recoil * 10.0
         _update_crosshair_position(Vector2(0.0, -recoil * 6.0))
 

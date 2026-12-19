@@ -50,12 +50,12 @@ func _build_first_person_weapon() -> void:
 
     rifle_root = Node3D.new()
     rifle_root.name = "FirstPersonRifleAndArms"
-    rifle_root.position = Vector3(0.42, -0.60, -0.62)
-    rifle_root.rotation_degrees = Vector3(-4.0, -5.0, 0.0)
+    # Keep the rifle slightly left of center and closer to the camera.
+    rifle_root.position = Vector3(-0.28, -0.48, -0.48)
+    rifle_root.rotation_degrees = Vector3(-2.0, 0.0, 0.0)
     world.add_child(rifle_root)
 
     _build_rifle()
-    _build_gloved_arms()
 
 func _build_rifle() -> void:
     # Prefer the user's imported, fully textured XM8 glTF model.
@@ -64,10 +64,11 @@ func _build_rifle() -> void:
         var model_instance := imported_scene.instantiate() as Node3D
         if model_instance != null:
             model_instance.name = "TexturedXM8FortuneStar"
-            model_instance.scale = Vector3.ONE * 0.065
-            # Turn the source model into a side-visible FPS view-model, angled slightly toward the aim point.
-            model_instance.rotation_degrees = Vector3(5.0, 105.0, 0.0)
-            model_instance.position = Vector3(0.02, 0.12, -0.08)
+            model_instance.scale = Vector3.ONE * 0.082
+            # The glTF's long axis points toward +Z after its source transform.
+            # Rotate 180 degrees so the barrel points forward, away from the player.
+            model_instance.rotation_degrees = Vector3(2.0, 180.0, -2.0)
+            model_instance.position = Vector3(-0.16, 0.10, -0.18)
             rifle_root.add_child(model_instance)
 
             for mesh_node in model_instance.find_children("*", "MeshInstance3D", true, false):
@@ -114,26 +115,6 @@ func _build_fallback_rifle() -> void:
     _box("Left receiver panel", Vector3(-0.25, 0.0, 0.06), Vector3(0.035, 0.20, 0.48), Color("64727a"))
     _box("Right receiver panel", Vector3(0.25, 0.0, 0.06), Vector3(0.035, 0.20, 0.48), Color("64727a"))
 
-func _build_gloved_arms() -> void:
-    var sleeve := Color("34434b")
-    var sleeve_light := Color("56656b")
-    var glove := Color("171e22")
-    var glove_trim := Color("4a555b")
-
-    # Left/support arm rises from the bottom-left and holds the fore-end.
-    _capsule("Left forearm sleeve", Vector3(-0.48, -0.93, 0.03), 0.19, 1.18, sleeve, Vector3(0.0, 0.0, -28.0))
-    _box("Left sleeve cuff", Vector3(-0.14, -0.43, -0.06), Vector3(0.28, 0.18, 0.30), sleeve_light, Vector3(0.0, 0.0, -28.0))
-    _box("Left glove palm", Vector3(-0.13, -0.31, -0.46), Vector3(0.36, 0.20, 0.40), glove, Vector3(0.0, 0.0, -12.0))
-    _box("Left glove thumb", Vector3(0.04, -0.25, -0.43), Vector3(0.13, 0.13, 0.30), glove_trim, Vector3(0.0, 0.0, -35.0))
-
-    # Right arm reaches the pistol grip from the lower-right of the screen.
-    _capsule("Right forearm sleeve", Vector3(0.72, -0.96, 0.35), 0.20, 1.16, sleeve, Vector3(0.0, 0.0, 24.0))
-    _box("Right sleeve cuff", Vector3(0.38, -0.42, 0.30), Vector3(0.30, 0.18, 0.32), sleeve_light, Vector3(0.0, 0.0, 24.0))
-    _box("Right glove palm", Vector3(0.18, -0.38, 0.26), Vector3(0.35, 0.22, 0.38), glove, Vector3(0.0, 0.0, 8.0))
-    _box("Right glove thumb", Vector3(0.38, -0.29, 0.22), Vector3(0.15, 0.13, 0.28), glove_trim, Vector3(0.0, 0.0, -22.0))
-    for i in range(3):
-        _box("Right glove finger %d" % i, Vector3(0.08 + i * 0.09, -0.51, 0.16), Vector3(0.075, 0.13, 0.23), glove_trim)
-
 func _material(color: Color, emission: Color = Color.BLACK) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()
     material.albedo_color = color
@@ -169,21 +150,6 @@ func _cylinder(part_name: String, at: Vector3, top_radius: float, bottom_radius:
     item.position = at
     item.rotation_degrees = Vector3(90.0, 0.0, 0.0)
     item.material_override = _material(color, emission)
-    item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    rifle_root.add_child(item)
-
-func _capsule(part_name: String, at: Vector3, radius: float, height: float, color: Color, rotation: Vector3) -> void:
-    var item := MeshInstance3D.new()
-    item.name = part_name
-    var mesh := CapsuleMesh.new()
-    mesh.radius = radius
-    mesh.height = height
-    mesh.radial_segments = 12
-    mesh.rings = 4
-    item.mesh = mesh
-    item.position = at
-    item.rotation_degrees = rotation
-    item.material_override = _material(color)
     item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     rifle_root.add_child(item)
 

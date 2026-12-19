@@ -2,16 +2,16 @@
 
 Godot 4.7.2 Android camera-overlay first-person shooter prototype.
 
-## Current prototype (0.10.2)
+## Current prototype (0.10.3)
 
 - Android rear-camera feed through Godot CameraServer / CameraTexture, selecting a supported format nearest to 1280x720.
-- First-person weapon uses the user's textured XM8 Fortune Star glTF model with the supplied base-color, metallic/roughness, emissive and normal maps; low-poly 3D forearms/gloves remain as supporting view-model arms.
+- First-person weapon uses the user's textured XM8 Fortune Star glTF model with the supplied base-color, metallic/roughness, emissive and normal maps; the rifle is now displayed by itself without the extra generated arms underneath.
 - glTF texture URIs are corrected to match the repository's `models/texture/` directory.
 - 3D view model uses a dedicated transparent SubViewport with mobile-friendly materials and disabled mesh shadows.
 - Health bar, enemy HP display, 30-round magazine, 120 reserve rounds, reload, and a +35 health medkit.
 - FIRE and RELOAD play the supplied MP3 effects; reload also animates the weapon view-model.
-- Tap ZOOM x2 to magnify the rear-camera view and show a centered black translucent scope square with a white plus reticle. Tap again to return to normal view.
-- Custom touch controls mode: drag FIRE, RELOAD, HEAL, and ZOOM buttons to new positions; positions are saved in `user://custom_controls.cfg`.
+- Tap ZOOM x2 to magnify the rear-camera view and show a centered transparent scope frame with a white plus reticle; the live camera stays visible through it. Tap again to return to normal view. The scope overlay has a transparent center so it does not hide the camera image.
+- Custom touch controls mode: select and drag FIRE, RELOAD, HEAL, and ZOOM buttons; adjust the selected button's SCALE (0.65x–1.8x), COLOR, and OPACITY (15%–100%); all settings and button positions are saved in `user://custom_controls.cfg`.
 - LAN now uses Godot's ENet high-level multiplayer API over UDP, with reliable RPC messages for shots, reload requests, healing, and authoritative state updates.
 - One host and one joining client on port 47777. Host validates fire cooldown, ammo, reload state, medkit cooldown, and health before applying changes.
 - A button press currently represents a direct-hit event in this camera-overlay prototype; world-space hitboxes, player avatars, and aim-ray collision are not implemented yet.
@@ -41,7 +41,7 @@ UDP port: `47777`. ENet provides reliable delivery for gameplay RPCs. The curren
 
 - The camera selects the supported feed format closest to 1280x720, preferring YUV 4:2:0 where available.
 - If a device does not expose 1280x720, the nearest supported camera format is selected.
-- The imported XM8 model is rendered in a 720x480 transparent SubViewport; mesh shadows are disabled for the mobile view-model. The zoom button scales the camera feed to 1.7x and displays a centered scope overlay.
+- The imported XM8 model is enlarged, pointed forward and shifted slightly left in a 720x480 transparent SubViewport; generated support arms have been removed and mesh shadows remain disabled. The zoom button scales the camera feed to 1.7x and displays a centered scope overlay.
 - The application caps rendering at 60 FPS. Real camera FPS and thermal performance must be tested on a physical Android phone.
 
 ## Android build
