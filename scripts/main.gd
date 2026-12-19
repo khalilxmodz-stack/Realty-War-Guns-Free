@@ -49,6 +49,9 @@ func _ready() -> void:
 
     _load_custom_layout()
     _on_status_updated("LAN: OFFLINE")
+    _on_health_updated(100, -1, false)
+    _on_ammo_updated(30, 120, false, 0.0)
+    _on_medkit_updated(false, 0.0)
 
 func _build_interface() -> void:
     camera_view = CameraFeedScript.new()

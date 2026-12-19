@@ -145,11 +145,17 @@ func _process(delta: float) -> void:
         if connected and (changed or state_clock >= STATE_INTERVAL):
             state_clock = 0.0
             _broadcast_state()
-        elif changed:
+        elif not connected and (changed or state_clock >= STATE_INTERVAL):
+            state_clock = 0.0
             _emit_local_state()
     elif not connected:
+        var changed := false
         if practice_reload_until_ms > 0 and now >= practice_reload_until_ms:
             _finish_practice_reload()
+            changed = true
+        state_clock += delta
+        if changed or state_clock >= STATE_INTERVAL:
+            state_clock = 0.0
             _emit_local_state()
 
 func _reset_transport() -> void:
