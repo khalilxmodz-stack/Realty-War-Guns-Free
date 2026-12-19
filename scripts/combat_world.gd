@@ -9,6 +9,8 @@ var practice_avatar: CharacterBody3D
 var practice_target: CharacterBody3D
 var aim_camera: Camera3D
 var shot_ray: RayCast3D
+var world_environment: WorldEnvironment
+var ar_camera_feed_id := -1
 var active_camera_slot := ""
 var zoom_enabled := false
 var camera_yaw := 0.0
@@ -21,7 +23,7 @@ func _ready() -> void:
     client_avatar = _build_avatar("client", Color("b56f43"))
     practice_avatar = _build_avatar("practice_player", Color("258ca5"))
     practice_target = _build_avatar("practice_target", Color("bd9850"))
-    practice_target.position = Vector3(0.0, 0.0, -7.5)
+    practice_target.position = Vector3(0.0, 0.0, -5.0)
     practice_target.rotation.y = PI
     _attach_camera(practice_avatar, "practice_player")
     shot_ray = RayCast3D.new()
@@ -36,7 +38,7 @@ func _ready() -> void:
     _apply_zoom()
 
 func _build_environment() -> void:
-    var world_environment := WorldEnvironment.new()
+    world_environment = WorldEnvironment.new()
     var environment := Environment.new()
     environment.background_mode = Environment.BG_COLOR
     environment.background_color = Color("111b26")
@@ -52,22 +54,29 @@ func _build_environment() -> void:
     sun.shadow_enabled = true
     add_child(sun)
 
-    _add_arena_box("ArenaFloor", Vector3(0.0, -0.12, 0.0), Vector3(24.0, 0.24, 20.0), Color("263644"))
-    _add_arena_box("BackWall", Vector3(0.0, 1.5, -10.0), Vector3(24.0, 3.0, 0.35), Color("344755"))
-    _add_arena_box("FrontWall", Vector3(0.0, 1.5, 10.0), Vector3(24.0, 3.0, 0.35), Color("344755"))
-    _add_arena_box("LeftWall", Vector3(-12.0, 1.5, 0.0), Vector3(0.35, 3.0, 20.0), Color("344755"))
-    _add_arena_box("RightWall", Vector3(12.0, 1.5, 0.0), Vector3(0.35, 3.0, 20.0), Color("344755"))
+    # AR mode deliberately has no artificial floor, walls or fixed arena map.
+    # The live rear-camera image is rendered by Environment.BG_CAMERA_FEED.
 
-    for index in range(7):
-        var stripe := MeshInstance3D.new()
-        stripe.name = "FloorMarking_%d" % index
-        var mesh := BoxMesh.new()
-        mesh.size = Vector3(0.035, 0.008, 17.0)
-        stripe.mesh = mesh
-        stripe.position = Vector3(-9.0 + float(index) * 3.0, 0.01, 0.0)
-        stripe.material_override = _material(Color(0.35, 0.55, 0.64, 0.28), 0.0)
-        stripe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        add_child(stripe)
+func set_ar_camera_feed_id(feed_id: int) -> void:
+    ar_camera_feed_id = feed_id
+    if not is_instance_valid(world_environment) or world_environment.environment == null:
+        return
+    world_environment.environment.background_camera_feed_id = feed_id
+    world_environment.environment.background_mode = Environment.BG_CAMERA_FEED
+
+func set_ar_range_profile(profile: String) -> void:
+    var outdoor := profile.to_upper() == "OUTDOOR"
+    var distance := 11.0 if outdoor else 5.0
+    if is_instance_valid(practice_target):
+        practice_target.position = Vector3(0.0, 0.0, -distance)
+        practice_target.rotation.y = PI
+
+func apply_gyro_aim(rotation_rate: Vector3, delta: float) -> void:
+    if not is_instance_valid(aim_camera) or delta <= 0.0:
+        return
+    camera_yaw = wrapf(camera_yaw - rotation_rate.y * delta, -PI, PI)
+    camera_pitch = clampf(camera_pitch + rotation_rate.x * delta, deg_to_rad(-48.0), deg_to_rad(42.0))
+    aim_camera.rotation = Vector3(camera_pitch, camera_yaw, 0.0)
 
 func _add_arena_box(box_name: String, at: Vector3, dimensions: Vector3, color: Color) -> void:
     var body := StaticBody3D.new()

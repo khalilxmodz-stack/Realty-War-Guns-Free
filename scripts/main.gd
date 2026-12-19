@@ -3,6 +3,7 @@ extends Control
 const NetworkBattleScript = preload("res://scripts/network_battle.gd")
 const CombatWorldScript = preload("res://scripts/combat_world.gd")
 const WeaponViewScript = preload("res://scripts/weapon_view.gd")
+const CameraFeedScript = preload("res://scripts/camera_feed.gd")
 const FIRE_SOUND_STREAM = preload("res://sound/mp5-sound.mp3")
 const RELOAD_SOUND_STREAM = preload("res://sound/reload-gun-sound_CpHCnmK.mp3")
 
@@ -16,6 +17,13 @@ var enemy_label: Label
 var lan_status_label: Label
 var ip_input: LineEdit
 var weapon_view: Control
+var camera_feed_controller: TextureRect
+var ar_camera_feed_id := -1
+var ar_status_label: Label
+var motion_aim_button: Button
+var range_profile_button: Button
+var motion_aim_enabled := false
+var ar_range_profile := "HOME"
 var combat_world: Node3D
 var menu_button: Button
 var menu_panel: PanelContainer
@@ -67,12 +75,14 @@ var pending_optional_components := 0
 
 func _ready() -> void:
     Engine.max_fps = 60
+    motion_aim_enabled = OS.has_feature("android") or OS.has_feature("ios")
     startup_fallback = get_node_or_null("StartupFallback") as CanvasLayer
     if is_instance_valid(startup_fallback):
         startup_status = startup_fallback.get_node_or_null("Background/Status") as Label
         _set_startup_status("BUILDING GAME INTERFACE...")
 
     _build_interface()
+    _attach_camera_feed()
     _setup_audio()
 
     network = NetworkBattleScript.new()
@@ -102,6 +112,43 @@ func _ready() -> void:
     call_deferred("_attach_combat_world")
     call_deferred("_attach_weapon_view")
 
+func _attach_camera_feed() -> void:
+    camera_feed_controller = CameraFeedScript.new() as TextureRect
+    if not is_instance_valid(camera_feed_controller):
+        _on_ar_camera_status("CAMERA ERROR: controller could not be created")
+        return
+    camera_feed_controller.name = "ARCameraFeedController"
+    camera_feed_controller.visible = false
+    camera_feed_controller.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(camera_feed_controller)
+    camera_feed_controller.connect("feed_ready", Callable(self, "_on_ar_camera_feed_ready"))
+    camera_feed_controller.connect("camera_status_changed", Callable(self, "_on_ar_camera_status"))
+
+func _on_ar_camera_feed_ready(feed_id: int) -> void:
+    ar_camera_feed_id = feed_id
+    if is_instance_valid(combat_world):
+        combat_world.call("set_ar_camera_feed_id", feed_id)
+
+func _on_ar_camera_status(message: String) -> void:
+    if is_instance_valid(ar_status_label):
+        ar_status_label.text = "AR // " + message
+        ar_status_label.add_theme_color_override(
+            "font_color",
+            Color("ff8f82") if message.contains("ERROR") else Color("8dffd2")
+        )
+
+func _toggle_motion_aim() -> void:
+    motion_aim_enabled = not motion_aim_enabled
+    if is_instance_valid(motion_aim_button):
+        motion_aim_button.text = "MOTION AIM: ON" if motion_aim_enabled else "MOTION AIM: OFF"
+
+func _cycle_ar_range_profile() -> void:
+    ar_range_profile = "OUTDOOR" if ar_range_profile == "HOME" else "HOME"
+    if is_instance_valid(range_profile_button):
+        range_profile_button.text = "RANGE: " + ar_range_profile
+    if is_instance_valid(combat_world):
+        combat_world.call("set_ar_range_profile", ar_range_profile)
+
 func _set_startup_status(message: String) -> void:
     if is_instance_valid(startup_status):
         startup_status.text = message
@@ -122,6 +169,9 @@ func _attach_combat_world() -> void:
     add_child(combat_world)
     if is_instance_valid(network):
         network.call("set_combat_world", combat_world)
+    combat_world.call("set_ar_range_profile", ar_range_profile)
+    if ar_camera_feed_id >= 0:
+        combat_world.call("set_ar_camera_feed_id", ar_camera_feed_id)
     _optional_component_ready()
 
 func _attach_weapon_view() -> void:
@@ -190,6 +240,12 @@ func _build_interface() -> void:
     enemy_label.size = Vector2(210, 24)
     enemy_label.z_index = 10
     add_child(enemy_label)
+
+    ar_status_label = _label("AR // CAMERA STARTING...", 12, Color("8dffd2"))
+    ar_status_label.position = Vector2(18, 122)
+    ar_status_label.size = Vector2(380, 20)
+    ar_status_label.z_index = 10
+    add_child(ar_status_label)
 
     crosshair_h = ColorRect.new()
     crosshair_h.color = Color("b4ffff")
@@ -500,7 +556,7 @@ func _build_menu() -> void:
     menu_panel.offset_left = -292
     menu_panel.offset_top = 68
     menu_panel.offset_right = -18
-    menu_panel.offset_bottom = 338
+    menu_panel.offset_bottom = 432
     menu_panel.add_theme_stylebox_override("panel", _panel_style())
     menu_panel.z_index = 100
     menu_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -517,6 +573,20 @@ func _build_menu() -> void:
     multiplayer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     multiplayer.pressed.connect(_open_lan_panel)
     content.add_child(multiplayer)
+
+    motion_aim_button = _button(
+        "MOTION AIM: ON" if motion_aim_enabled else "MOTION AIM: OFF",
+        Vector2.ZERO,
+        Vector2(240, 42)
+    )
+    motion_aim_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    motion_aim_button.pressed.connect(_toggle_motion_aim)
+    content.add_child(motion_aim_button)
+
+    range_profile_button = _button("RANGE: " + ar_range_profile, Vector2.ZERO, Vector2(240, 42))
+    range_profile_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    range_profile_button.pressed.connect(_cycle_ar_range_profile)
+    content.add_child(range_profile_button)
 
     var custom := _button("CUSTOM CONTROLS", Vector2.ZERO, Vector2(240, 44))
     custom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1081,6 +1151,11 @@ func _process(delta: float) -> void:
         fire_held = false
     elif fire_held and fire_cooldown <= 0.0:
         _fire()
+
+    if motion_aim_enabled and is_instance_valid(combat_world):
+        var gyro_rate := Input.get_gyroscope()
+        if gyro_rate.length_squared() > 0.000001:
+            combat_world.call("apply_gyro_aim", gyro_rate, delta)
 
     if recoil > 0.0:
         recoil = move_toward(recoil, 0.0, delta * 5.0)

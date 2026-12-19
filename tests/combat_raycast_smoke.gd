@@ -28,7 +28,13 @@ func _run_combat_tests() -> void:
     await physics_frame
 
     var target_hp_before := int(battle.get("practice_target_hp"))
-    var body_direction := Vector3(0.0, -0.075, -0.997).normalized()
+    var target := combat_world.get("practice_target") as CharacterBody3D
+    if target == null:
+        push_error("Practice target was not created.")
+        quit(1)
+        return
+    var target_z := target.position.z
+    var body_direction := Vector3(0.0, -0.54, target_z).normalized()
     battle.set("practice_last_fire_ms", 0)
     var body_accepted := bool(battle.call("_practice_action", "fire", body_direction))
     var target_hp_after_body := int(battle.get("practice_target_hp"))
@@ -37,7 +43,7 @@ func _run_combat_tests() -> void:
         quit(1)
         return
 
-    var head_direction := Vector3(0.0, 0.02, -0.9998).normalized()
+    var head_direction := Vector3(0.0, 0.15, target_z).normalized()
     battle.set("practice_last_fire_ms", 0)
     var head_accepted := bool(battle.call("_practice_action", "fire", head_direction))
     var target_hp_after_head := int(battle.get("practice_target_hp"))

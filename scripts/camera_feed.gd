@@ -1,5 +1,8 @@
 extends TextureRect
 
+signal feed_ready(feed_id: int)
+signal camera_status_changed(message: String)
+
 var active_feed: CameraFeed
 var camera_texture: CameraTexture
 var chroma_texture: CameraTexture
@@ -173,6 +176,7 @@ func _try_start_camera() -> bool:
 
     last_configured_datatype = -1
     _apply_current_feed_format()
+    feed_ready.emit(active_feed.get_id())
     _set_status("CAMERA: waiting for first frame...")
     return true
 
@@ -315,6 +319,7 @@ func _on_camera_frame_changed() -> void:
         _set_status("CAMERA: LIVE %dx%d" % [selected_width, selected_height])
 
 func _set_status(message: String) -> void:
+    camera_status_changed.emit(message)
     # Keep camera diagnostics in the private log, never draw startup/error text over gameplay.
     _log("STATUS: " + message)
 

@@ -5,7 +5,7 @@ config_version=5
 config/name="Realty War Guns Free"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/description="Mobile 3D first-person shooter prototype with server-authoritative hitbox raycasts, MP5 weapon view and Wi-Fi LAN duel."
+config/description="Mobile AR camera-passthrough combat prototype with gyroscope aiming, MP5 view model and Wi-Fi LAN duel. No fixed arena maps."
 
 [display]
 window/size/viewport_width=1280
@@ -22,3 +22,6 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/vram_compression/import_etc2_astc=true
+
+[input_devices]
+sensors/enable_gyroscope=true

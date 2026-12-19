@@ -1,83 +1,76 @@
 # Realty War Guns Free
 
-**Version:** 0.11.0  
+**Version:** 0.12.0  
 **Engine:** Godot 4.7.2  
 **Platform:** Android (ARM32 and ARM64)  
-**Project:** Mobile 3D first-person shooter prototype
+**Project:** Mobile camera-passthrough AR combat prototype
 
-Realty War Guns Free is a lightweight 3D FPS arena prototype. The active match view uses a real Godot `Camera3D`; the old rear-camera overlay is not used by the gameplay scene.
+Realty War Guns Free is designed around fighting in the player's real surroundings rather than loading a traditional arena map. The Android build opens the rear camera and renders the 3D game scene over the live camera image.
 
-## Features
+## Current AR gameplay
 
-- First-person 3D camera with touch-drag aiming and a centered reticle.
-- Procedural 3D humanoid avatars for the host and client, plus a practice target in offline mode.
-- Separate physics hitboxes for the head and torso.
-- Server-side `RayCast3D.force_raycast_update()` hit detection. Accepted shots consume ammunition, but only a ray that first intersects the opponent's hitbox can cause damage.
-- Arena walls and floor participate in physics queries, so a wall can block a shot.
-- Body hits deal 12 HP; head hits deal 30 HP.
-- Offline target practice uses the same 3D raycast and hitbox path.
-- MP5 first-person view-model loaded from `models/mp5/scene.gltf`, with a low-poly MP5 fallback if import fails.
-- MP5 firing effect: `sound/mp5-sound.mp3`.
-- Reload effect: `sound/reload-gun-sound_CpHCnmK.mp3`.
-- 30-round magazine, 120 reserve rounds, reload animation, health bar, medkit and grenade controls.
-- Customisable action-button positions, scale, colour and opacity.
-- MP5 view-model position, rotation and scale settings.
-- Wi-Fi LAN multiplayer using Godot ENet over UDP port `47777`, with one host and one client.
+- **Live rear-camera background:** Godot's CameraServer rear feed is selected and rendered by `Environment.BG_CAMERA_FEED`, including automatic handling of common YCbCr camera formats.
+- **No fixed maps:** the rendered arena floor, walls and decorative floor markings have been removed. Play against virtual characters while viewing your real room or an outdoor space through the phone camera.
+- **Home / Outdoor range profiles:** the menu changes the virtual practice target distance for a closer indoor session or a longer outdoor session. These are gameplay distance presets, not scanned room measurements.
+- **Motion aiming:** Android gyroscope rotation updates the 3D aiming camera. Motion aiming is enabled by default on mobile and can be switched off in the menu; touch-drag aiming remains available.
+- **3D combat:** procedural humanoid player models, separate head and torso hitboxes, and RayCast3D hit validation are retained.
+- **MP5 view model:** the imported MP5 model is used with its firing and reload audio.
+- **Practice and Wi-Fi LAN:** offline target practice and one-host/one-client LAN play remain available.
 
 ## Controls
 
-- **Aim:** drag on the open screen area. This rotates the real 3D camera; it does not only move the HUD crosshair.
-- **Move:** use the left virtual joystick. Movement is relative to the camera's horizontal facing direction.
-- **FIRE:** hold to fire automatically at approximately 9 shots per second.
+- **Aim:** rotate the phone with Motion Aim enabled, or drag on an open area of the screen.
+- **Move:** use the left virtual joystick for the existing virtual player-position control.
+- **FIRE:** hold to fire automatically.
 - **RELOAD:** refill the magazine from reserve ammunition.
-- **HEAL +35:** restore up to 35 HP when the medkit cooldown has expired.
+- **HEAL +35:** restore health when the medkit cooldown has expired.
 - **GRENADE:** throw a grenade.
-- **ZOOM x2:** narrow the 3D camera field of view.
-- **MENU → LAN MULTIPLAYER:** host or join a match on the same Wi-Fi network.
-- **MENU → CUSTOM CONTROLS:** reposition and customise the action buttons.
-- **MENU → WEAPON SETTINGS:** adjust the MP5 view-model.
-
-Touching the movement pad is excluded from camera-look input. On desktop, hold the right mouse button and drag to rotate the camera.
+- **ZOOM x2:** narrow the virtual 3D camera field of view.
+- **MENU → MOTION AIM:** enable or disable gyroscope aiming.
+- **MENU → RANGE:** switch between HOME and OUTDOOR virtual engagement distances.
+- **MENU → LAN MULTIPLAYER:** host or join another phone on the same Wi-Fi network.
 
 ## Hit detection
 
-Firing no longer applies automatic damage merely because a fire event was accepted.
+Firing does not apply damage merely because a fire request was accepted.
 
-1. The local `Camera3D` supplies the forward aiming direction.
-2. The client includes this direction with the fire request.
+1. The local 3D aiming camera supplies the forward direction.
+2. The client sends that direction with the fire request.
 3. The host uses the shooter's server-known avatar position as the ray origin.
-4. The host updates a dedicated RayCast3D against arena geometry and player hitboxes.
-5. Damage is applied only when the first hit is the opponent's head or torso hitbox.
+4. A dedicated `RayCast3D` checks the opponent's head and torso hitboxes.
+5. Damage is applied only when the first physics hit is the opponent's hitbox.
 
-An accepted miss still consumes one round. A wall or other arena collider in front of the player hitbox blocks the hit. The head hitbox deals 30 HP and the torso hitbox deals 12 HP. The offline practice target uses this same raycast path.
+Body hits deal 12 HP and head hits deal 30 HP. An accepted miss consumes ammunition but causes no damage. The automated combat smoke test checks body, head and miss behaviour.
 
-## LAN multiplayer
+## Multiplayer
 
-1. Connect both phones to the same Wi-Fi network.
+1. Connect both devices to the same Wi-Fi network.
 2. On the first phone, select **MENU → LAN MULTIPLAYER → HOST**.
-3. On the second phone, enter the first phone's local IPv4 address and select **JOIN**.
-4. Move and aim normally. The host validates firing cooldown, ammunition, reloads, healing and grenade cooldowns, and is authoritative for player health and confirmed hitbox damage.
-5. Select **LEAVE** to disconnect.
+3. On the second phone, enter the host's local IPv4 address and select **JOIN**.
+4. The host validates firing cooldowns, ammunition, reloads, healing, grenades and hitbox damage.
 
-The prototype supports one host and one client on UDP port `47777`. It does not provide public matchmaking, accounts, dedicated servers or NAT traversal.
+The prototype supports one host and one client over UDP port `47777`. It does not provide public matchmaking, accounts, dedicated servers or NAT traversal.
 
-## Current scope and limitations
+## AR tracking status and limitations
 
-- Character visuals are procedural 3D humanoid shapes with physics bodies and separate head/torso hitboxes. Imported rigged character models and skeletal animation are not included yet.
-- Player movement remains planar: the existing 2D movement state is mapped to the 3D arena's X/Z plane. Jumping, crouching and vertical movement are not implemented.
-- Grenade flight and blast proximity still use the existing planar arena simulation; grenade collision has not yet been converted to 3D physics.
-- The MP5 is currently a first-person view-model. Weapon switching and third-person weapon attachments are not implemented.
-- Physical Android testing is still required for touch sensitivity, rendering performance, frame rate and thermal behaviour.
+This version provides **live camera passthrough with 3D overlays and gyroscope-based aiming**. It is a practical first AR gameplay layer and works without loading a map.
+
+It does **not yet include full ARCore/ARKit world tracking**. In particular, it does not detect floors or walls, create persistent 6DoF world anchors, estimate room depth, or occlude virtual characters behind real furniture. Gyroscope aiming tracks phone rotation, not the phone's physical translation through the room. The HOME and OUTDOOR choices only change virtual target distance; they do not scan or measure the surroundings.
+
+Because there is no real-world depth map yet, virtual opponents can appear over physical objects and the raycast cannot use real walls as occluders. Do not use this prototype while walking, near roads, stairs, traffic or other people. Keep the play area clear and use only the phone's virtual controls; never point a real weapon at anyone.
+
+The existing virtual joystick still changes the game's network player coordinates. It is not a substitute for ARCore positional tracking.
 
 ## Android build
 
-Use Godot **4.7.2** and the matching Android export templates. Every push to `main` starts the **Godot Android Build** workflow. It imports the project, performs a headless startup smoke test and a body/head/miss hitbox test, exports a signed debug APK and uploads the `Realty-War-Guns-Free-Android` artifact.
+Use Godot **4.7.2** and matching Android export templates. The Android export now requests camera permission and enables gyroscope input. The preset continues to target both `armeabi-v7a` and `arm64-v8a` for broader device compatibility.
 
-The Android preset targets both `armeabi-v7a` and `arm64-v8a`. It requests Internet and network-state permissions for LAN play. Camera permission is disabled because the active gameplay scene uses a Godot 3D camera, not the phone's rear camera.
+Every push to `main` starts **Godot Android Build**. CI imports the project, runs a headless startup smoke test, runs combat hitbox tests, validates AR scene configuration, exports a signed debug APK and uploads the `Realty-War-Guns-Free-Android` artifact.
+
+A live rear-camera feed and gyroscope require a real supported Android device; headless CI cannot verify the physical camera or sensor behaviour. Test camera permission and frame orientation on the phone after installing the APK.
 
 ## Assets and credits
 
 - **MP5 model:** Long Nguyễn, “Mp5”, Sketchfab. The model metadata declares CC BY 4.0: https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608
-- The previous XM8 files remain under `models/` as unused reference assets; the active weapon is the MP5 in `models/mp5/`.
+- The previous XM8 files remain under `models/` as unused reference assets.
 - Firing, reload and grenade effects are stored in `sound/`.
-
